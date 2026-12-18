@@ -1,62 +1,86 @@
 import streamlit as st
 
 st.set_page_config(
-    page_title="WattWise | AI Energy Saver",
-    page_icon="⚡",
-    layout="wide"
+    page_title="AI Energy Saver",
+    page_icon="",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-# Custom styling
-st.markdown("""
-<style>
-.stApp {
-    background-color: #F1F6FA;
-}
 
-[data-testid="stSidebar"] {
-    background-color: #0B2545;
-}
+def load_css(file_path):
+    with open(file_path, encoding="utf-8") as f:
+        css = f.read()
 
-[data-testid="stSidebar"] * {
-    color: white;
-}
+    st.markdown(
+        f"<style>{css}</style>",
+        unsafe_allow_html=True
+    )
 
-[data-testid="stMetric"] {
-    background-color: white;
-    padding: 20px;
-    border-radius: 15px;
-}
-</style>
-""", unsafe_allow_html=True)
 
-# Sidebar branding
-with st.sidebar:
-    st.markdown("""
-    <h2 style="color:#32D6C0;">⚡ WattWise.</h2>
-    <p style="color:white;">AI ENERGY SAVER</p>
-    """, unsafe_allow_html=True)
+load_css("assets/style.css")
 
-# Pages
-overview = st.Page("views/overview.py", title="Overview", icon="🏠", default=True)
 
-consumption = st.Page("views/consumption.py", title="Energy Consumption", icon="📊")
+overview = st.Page(
+    "views/overview.py",
+    title="Overview",
+    icon="🏠",
+    default=True
+)
 
-appliances = st.Page("views/appliances.py", title="Appliance Analytics", icon="🔌")
+consumption = st.Page(
+    "views/consumption.py",
+    title="Energy Consumption",
+    icon="📊"
+)
 
-forecast = st.Page("views/forecast.py", title="Energy Forecast", icon="📈")
+appliances = st.Page(
+    "views/appliances.py",
+    title="Appliance Analytics",
+    icon="🔌"
+)
 
-recommendation = st.Page("views/recommendations.py", title="AI Recommendations", icon="✨")
+forecast = st.Page(
+    "views/forecast.py",
+    title="Energy Forecast",
+    icon="📈"
+)
 
-anomalies = st.Page("views/anomalies.py", title="Anomaly Detection", icon="⚠️")
+recommendation = st.Page(
+    "views/recommendations.py",
+    title="AI Recommendations",
+    icon="✨"
+)
 
-reports = st.Page("views/reports.py", title="Reports", icon="📄")
+anomalies = st.Page(
+    "views/anomalies.py",
+    title="Anomaly Detection",
+    icon="⚠️"
+)
 
-settings = st.Page("views/settings.py", title="Settings", icon="⚙️")
+reports = st.Page(
+    "views/reports.py",
+    title="Reports",
+    icon="📄"
+)
 
-upload = st.Page("views/upload.py", title="Data Upload", icon="📤")
+settings = st.Page(
+    "views/settings.py",
+    title="Settings",
+    icon="⚙️"
+)
 
-# Navigation
+upload = st.Page(
+    "views/upload.py",
+    title="Data Upload",
+    icon="📤"
+)
+
+
+# NAVIGATION
+
 pg = st.navigation({
+
     "WORKSPACE": [
         overview,
         consumption,
@@ -66,10 +90,19 @@ pg = st.navigation({
         anomalies,
         reports
     ],
+
     "MANAGE": [
         settings,
         upload
     ]
+
 })
+
+
+
+
+# =================================
+# RUN APPLICATION
+# =================================
 
 pg.run()
