@@ -144,23 +144,33 @@ hr {
 
 
 
-
-
-
-
+/* Make header invisible */
 [data-testid="stHeader"] {
-    display: none;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
 }
 
+/* Hide unnecessary toolbar elements */
 [data-testid="stToolbar"] {
-    display: none;
+    visibility: hidden;
 }
 
-.block-container {
-    padding-top: 2rem;
+/* Keep sidebar expand button visible */
+[data-testid="stExpandSidebarButton"] {
+    visibility: visible !important;
+    display: flex !important;
+    opacity: 1 !important;
 }
 
+[data-testid="stExpandSidebarButton"] button {
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: #333333 !important;
+    background: transparent !important;
+}
 
+/* Hide footer and menu */
 footer {
     visibility: hidden;
 }
