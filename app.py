@@ -7,18 +7,9 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+from core.theme import inject_css
 
-def load_css(file_path):
-    with open(file_path, encoding="utf-8") as f:
-        css = f.read()
-
-    st.markdown(
-        f"<style>{css}</style>",
-        unsafe_allow_html=True
-    )
-
-
-load_css("assets/style.css")
+inject_css()
 
 
 overview = st.Page(
