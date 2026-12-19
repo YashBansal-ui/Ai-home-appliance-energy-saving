@@ -1,3 +1,4 @@
+"""Central constants. Edit here to change appliances, colours, defaults."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +23,7 @@ ALIASES = {
     "others": "Others", "other": "Others", "misc": "Others",
 }
 
+# Column names that mean "whole-house total" (used when no per-appliance data exists)
 TOTAL_KEYS = {"total", "totalenergy", "energy", "consumption", "kwh", "globalactivepower",
               "power", "usage", "load"}
 TIME_KEYS = ["timestamp", "datetime", "date_time", "time", "date", "ds"]
@@ -37,11 +39,12 @@ APPLIANCE_COLORS = {
 }
 
 DEFAULT_SETTINGS = {
-    "tariff": 8.0,          
-    "fixed_charge": 0.0,     
+    "tariff": 8.0,            # ₹ per kWh
+    "fixed_charge": 0.0,      # ₹ per month (not included in estimated bill by default)
     "forecast_horizon_days": 7,
     "forecast_model": "Seasonal baseline",
-    "anomaly_moderate_pct": 30,  
-    "anomaly_high_pct": 100,   
+    "anomaly_moderate_pct": 30,   # % above baseline -> Moderate
+    "anomaly_high_pct": 100,      # % above baseline -> High
     "anomaly_window_days": 14,
 }
+
