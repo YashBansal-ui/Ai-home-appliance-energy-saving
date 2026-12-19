@@ -1,44 +1,31 @@
-# Wattwise – AI Energy Saver (Streamlit starter)
+﻿"""Wattwise - AI Energy Saver
 
-Navy/teal dashboard matching your Figma design. Runs out of the box on generated sample data;
-you plug in **your dataset** and **your ML models**.
+A Streamlit dashboard that visualises home appliance energy usage, forecasts demand,
+detects anomalies and suggests savings. Styling lives only in core/theme.py.
 
-## Run
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
+Run:
+  pip install -r requirements.txt
+  streamlit run app.py
 
-## Pages (`views/`)
-| Page | File | Uses |
-|---|---|---|
-| Overview | `overview.py` | KPIs, trend, breakdown, alerts, saving tip, next-day prediction |
-| Energy Consumption | `consumption.py` | Daily/weekly/monthly bars vs previous period, hourly heatmap |
-| Appliance Analytics | `appliances.py` | Usage, share, previous, cost per appliance, donut |
-| Energy Forecast | `forecast.py` | MAE / RMSE / R², actual vs predicted, upcoming demand |
-| AI Recommendations | `recommendations.py` | Priority + reason + estimated ₹ savings |
-| Anomaly Detection | `anomalies.py` | Spikes with severity, filter |
-| Reports | `reports.py` | CSV downloads: usage, cost, forecast |
-| Settings | `settings.py` | Tariff, horizon, model choice, anomaly thresholds |
-| Data Upload | `upload.py` | Drag-drop CSV, preview, column mapping, validation, processing |
+Folders:
+  views/     Streamlit pages (UI only; call core/services.py)
+  core/      config, theme (CSS), state, data_loader, services (glue)
+  analysis/  data aggregation / KPI logic (edit here to change analytics)
+  ml/        pluggable models: forecaster, features, evaluate, anomaly, recommender
 
-## Where YOUR work goes
-| Task | File | What to do |
-|---|---|---|
-| Forecast model | `ml/forecaster.py` | Implement `fit(y)` / `predict(horizon)` in `MyModel`, add it to `MODELS`. Pick it in Settings. |
-| Features | `ml/features.py` | `make_features()` gives lags, rolling means, calendar and hour features |
-| Metrics / validation | `ml/evaluate.py` | Walk-forward MAE/RMSE/R². Refit every k steps if your model is slow |
-| Anomaly detection | `ml/anomaly.py` | Replace rolling-median rule (IsolationForest, z-score, ...). Keep the output columns |
-| Recommendations | `ml/recommender.py` | Rule-based now; replace with ML if you like |
+Plug in YOUR model:
+  - Forecast: implement fit(y)/predict(horizon) in ml/forecaster.py (see MyModel),
+    or load your pickle there, and add it to MODELS. Select it in Settings/Forecast.
+  - Anomaly: add a detector function in ml/anomaly.py returning the standard columns
+    (date, appliance, energy_kwh, expected_kwh, pct_above, severity) and register it in DETECTORS.
+  - Recommendations: replace logic in ml/recommender.py.
 
-`core/services.py` is the only glue between pages and `ml/`, so pages never need editing when models change.
+Dataset:
+  Bundled default: data/home_power_usage_synthetic_2025.xlsx (30-min readings for 2025).
+  Upload CSV/XLSX from the Data Upload page; core/data_loader.py normalises everything
+  to: DatetimeIndex + one kWh column per appliance + Total (+ optional anomaly columns).
 
-## Your data
-See `DATA_SCHEMA.md`. Upload via the **Data Upload** page, or overwrite `data/sample_energy.csv`
-to make it the permanent default. Everything is normalised to one canonical DataFrame
-(DatetimeIndex, one kWh column per appliance, plus `Total`) by `core/data_loader.py`.
-
-## Notes
-* No live meters/IoT: the footer says "Not connected to a live meter", like the design.
-* Settings and uploaded data live in `st.session_state` (per browser session).
-* Tariff default is ₹8/kWh; change it in Settings.
+Notes:
+  - Tariff default is Rs 8/kWh; change it in Settings.
+  - Settings/uploads are per-browser-session (st.session_state).
+  - No live meter connection.

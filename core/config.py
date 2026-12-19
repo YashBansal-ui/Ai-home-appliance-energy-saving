@@ -1,8 +1,8 @@
-"""Central constants. Edit here to change appliances, colours, defaults."""
+﻿"""Central constants. Edit here to change appliances, colours, defaults."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SAMPLE_PATH = ROOT / "data" / "sample_energy.csv"
+SAMPLE_PATH = ROOT / "data" / "home_power_usage_synthetic_2025.xlsx"
 
 APPLIANCES = [
     "Air Conditioner", "Refrigerator", "Water Heater", "Washing Machine",
@@ -14,13 +14,16 @@ ALIASES = {
     "ac": "Air Conditioner", "airconditioner": "Air Conditioner", "aircon": "Air Conditioner",
     "airconditioning": "Air Conditioner",
     "fridge": "Refrigerator", "refrigerator": "Refrigerator",
-    "waterheater": "Water Heater", "heater": "Water Heater", "geyser": "Water Heater",
-    "washingmachine": "Washing Machine", "washer": "Washing Machine",
+    "waterheater": "Water Heater", "heater": "Water Heater", "geyser": "Water Heater", "geaser": "Water Heater",
+    "washingmachine": "Washing Machine", "washer": "Washing Machine", "wm": "Washing Machine",
     "fan": "Fans", "fans": "Fans", "ceilingfan": "Fans",
     "light": "Lights", "lights": "Lights", "lighting": "Lights",
     "tv": "TV", "television": "TV",
     "microwave": "Microwave", "oven": "Microwave",
     "others": "Others", "other": "Others", "misc": "Others",
+    # dataset-specific extras mapped to Others
+    "induction": "Others", "airfryer": "Others", "motor": "Others", "mixer": "Others",
+    "router": "Others", "waterpurifyer": "Others", "waterpurifier": "Others", "pc": "Others",
 }
 
 # Column names that mean "whole-house total" (used when no per-appliance data exists)
@@ -39,12 +42,12 @@ APPLIANCE_COLORS = {
 }
 
 DEFAULT_SETTINGS = {
-    "tariff": 8.0,            # ₹ per kWh
-    "fixed_charge": 0.0,      # ₹ per month (not included in estimated bill by default)
+    "tariff": 8.0,            # INR per kWh
+    "fixed_charge": 0.0,      # INR per month
     "forecast_horizon_days": 7,
-    "forecast_model": "Seasonal baseline",
+    "forecast_model": "Sklearn Linear Regression",
+    "anomaly_model": "Sklearn Isolation Forest",
     "anomaly_moderate_pct": 30,   # % above baseline -> Moderate
     "anomaly_high_pct": 100,      # % above baseline -> High
     "anomaly_window_days": 14,
 }
-

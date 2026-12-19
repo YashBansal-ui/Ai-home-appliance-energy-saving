@@ -1,4 +1,7 @@
-"""CSS + small HTML components to match the Figma look (navy / teal / white)."""
+﻿"""CSS + small HTML components for the Wattwise look (navy / teal / white).
+
+This is the ONLY place UI CSS lives. app.py injects it once via inject_css().
+"""
 import streamlit as st
 
 CSS = """
@@ -23,10 +26,17 @@ CSS = """
 .ww-hero p {color:#B7E4DE; margin:0; font-size:.85rem;}
 .ww-pill {display:inline-block; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); border-radius:99px; padding:2px 10px; font-size:.65rem; font-weight:700; letter-spacing:.08em;}
 .ww-badge-High {background:#FEE2E2; color:#B91C1C; border-radius:99px; padding:2px 10px; font-size:.72rem; font-weight:600;}
-.ww-badge-Moderate, .ww-badge-Medium {background:#FEF3C7; color:#B45309; border-radius:99px; padding:2px 10px; font-size:.72rem; font-weight:600;}
+.ww-badge-Medium, .ww-badge-Moderate {background:#FEF3C7; color:#B45309; border-radius:99px; padding:2px 10px; font-size:.72rem; font-weight:600;}
 .ww-badge-Low {background:#D1FAE5; color:#047857; border-radius:99px; padding:2px 10px; font-size:.72rem; font-weight:600;}
 .ww-foot {color:#94A3B8; font-size:.7rem; margin-top:1.5rem; border-top:1px solid #E5EAF1; padding-top:.6rem;}
 div[data-testid="stVerticalBlockBorderWrapper"] {border-radius:14px;}
+[data-testid="stMetric"] {background:#fff; border:1px solid #E5EAF1; border-radius:14px; padding:12px;}
+[data-testid="stMetricLabel"] {color:#64748B; font-size:.75rem;}
+[data-testid="stMetricValue"] {color:#0B2545; font-weight:800;}
+.stButton > button {border-radius:9px;}
+.stAlert {border-radius:12px;}
+h1 {color:#0B2545; font-weight:800;}
+h2, h3 {color:#173B63;}
 </style>
 """
 
@@ -35,17 +45,22 @@ def inject_css():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def kpi(label: str, value: str, unit: str = "", delta: float | None = None, lower_is_better: bool = True, note: str = ""):
+def kpi(label: str, value: str, unit: str = "", delta: float | None = None,
+        lower_is_better: bool = True, note: str = ""):
     d = ""
     if delta is not None:
         up = delta >= 0
         cls = "ww-up" if (up and lower_is_better) or (not up and not lower_is_better) else "ww-down"
-        d = f"<span class='{cls}'>{'↗' if up else '↘'} {abs(delta):.1f}%</span> <span class='ww-kpi-label'>vs. previous period</span>"
+        arrow = "+" if up else "-"
+        d = (f"<span class='{cls}'>{arrow} {abs(delta):.1f}%</span> "
+             "<span class='ww-kpi-label'>vs. previous period</span>")
     elif note:
         d = f"<span class='ww-kpi-label'>{note}</span>"
-    st.markdown(f"<div class='ww-card'><div class='ww-kpi-label'>{label}</div>"
-                f"<div class='ww-kpi-value'>{value} <span class='ww-kpi-unit'>{unit}</span></div>{d}</div>",
-                unsafe_allow_html=True)
+    st.markdown(
+        f"<div class='ww-card'><div class='ww-kpi-label'>{label}</div>"
+        f"<div class='ww-kpi-value'>{value} <span class='ww-kpi-unit'>{unit}</span></div>{d}</div>",
+        unsafe_allow_html=True,
+    )
 
 
 def badge(level: str) -> str:
@@ -53,5 +68,8 @@ def badge(level: str) -> str:
 
 
 def footer(source: str):
-    st.markdown(f"<div class='ww-foot'>Wattwise · My Smart Home &nbsp;|&nbsp; Data source: {source} · Not connected to a live meter</div>",
-                unsafe_allow_html=True)
+    st.markdown(
+        f"<div class='ww-foot'>Wattwise - My Smart Home &nbsp;|&nbsp; Data source: {source} "
+        "&nbsp;|&nbsp; Not connected to a live meter</div>",
+        unsafe_allow_html=True,
+    )
