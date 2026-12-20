@@ -1,0 +1,22 @@
+/* ===== components.css : KPI cards, hero banner, badges ===== */
+.ww-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 14px 16px; box-shadow: 0 1px 3px rgba(11, 37, 69, .06);
+}
+.ww-kpi-label { color: var(--muted); font-size: .75rem; }
+.ww-kpi-value { color: var(--navy); font-size: 1.7rem; font-weight: 800; line-height: 1.2; }
+.ww-kpi-unit  { color: var(--muted); font-size: .8rem; font-weight: 500; }
+
+.ww-up   { color: var(--warn-text); background: var(--warn-bg); border-radius: 6px; padding: 1px 6px; font-size: .7rem; font-weight: 600; }
+.ww-down { color: var(--good-text); background: var(--good-bg); border-radius: 6px; padding: 1px 6px; font-size: .7rem; font-weight: 600; }
+
+.ww-hero { background: linear-gradient(120deg, #0B3D3A, #0F5F57); border-radius: 16px; padding: 22px 26px; color: #fff; margin-bottom: 1rem; }
+.ww-hero h2 { color: #fff; margin: .3rem 0; font-size: 1.5rem; }
+.ww-hero p  { color: #B7E4DE; margin: 0; font-size: .85rem; }
+.ww-pill { display: inline-block; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25);
+           border-radius: 99px; padding: 2px 10px; font-size: .65rem; font-weight: 700; letter-spacing: .08em; }
+
+/* severity / priority badges */
+.ww-badge-High                      { background: var(--bad-bg);  color: var(--bad-text);  border-radius: 99px; padding: 2px 10px; font-size: .72rem; font-weight: 600; }
+.ww-badge-Moderate, .ww-badge-Medium { background: var(--warn-bg); color: var(--warn-text); border-radius: 99px; padding: 2px 10px; font-size: .72rem; font-weight: 600; }
+.ww-badge-Low                       { background: var(--good-bg); color: var(--good-text); border-radius: 99px; padding: 2px 10px; font-size: .72rem; font-weight: 600; }

@@ -1,0 +1,24 @@
+/* ===== base.css : colours, page layout, titles =====
+   Change the theme colours here (the :root block) and the whole site follows. */
+:root {
+  --navy: #0B2545;
+  --teal: #14B8A6;
+  --teal-soft: #99E6DC;
+  --bg: #F3F6FA;
+  --card: #FFFFFF;
+  --border: #E5EAF1;
+  --muted: #64748B;
+  --warn-bg: #FEF3C7;  --warn-text: #B45309;
+  --good-bg: #D1FAE5;  --good-text: #047857;
+  --bad-bg:  #FEE2E2;  --bad-text:  #B91C1C;
+  --radius: 14px;
+}
+
+.block-container { padding-top: 2rem; max-width: 1200px; }
+
+.ww-title   { font-size: 2rem; font-weight: 800; color: var(--navy); margin: 0; padding: 0; }
+.ww-sub     { color: var(--muted); font-size: .85rem; margin: .1rem 0 1rem 0; }
+.ww-eyebrow { color: var(--teal); font-size: .65rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.ww-foot    { color: #94A3B8; font-size: .7rem; margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: .6rem; }
+
+div[data-testid="stVerticalBlockBorderWrapper"] { border-radius: var(--radius); }
