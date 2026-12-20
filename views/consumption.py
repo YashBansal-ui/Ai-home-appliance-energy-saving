@@ -1,66 +1,32 @@
-﻿import streamlit as st
 import pandas as pd
-import core.chart as charts
+import streamlit as st
+from core import charts, metrics
+from core.state import get_dataset, header, tariff
 from core.theme import footer, kpi
-from core import services
 
-st.markdown("<div class='ww-eyebrow'>Usage</div>", unsafe_allow_html=True)
-st.title("Energy Consumption")
+ds, rate = get_dataset(), tariff()
+df = ds.hourly
+s, e, ps, pe = header("Energy Consumption", "Explore usage patterns and compare them with the preceding period.", df)
 
-df, report = services.get_data()
-min_d, max_d = services.get_date_bounds(df)
-
-c1, c2, c3 = st.columns([1,1,1])
-with c1:
-    start = st.date_input("From", value=max((max_d - pd.Timedelta(days=29)).date(), min_d.date()),
-                          min_value=min_d.date(), max_value=max_d.date(), key="c_start")
-with c2:
-    end = st.date_input("To", value=max_d.date(), min_value=min_d.date(), max_value=max_d.date(), key="c_end")
-with c3:
-    grain = st.selectbox("View", ["Daily", "Weekly", "Monthly"], index=0)
-if pd.Timestamp(start) > pd.Timestamp(end):
-    start, end = end, start
-
-k = services.kpis(df, start, end)
-ps, pe = services.previous_period(start, end)
-kc = st.columns(4)
-with kc[0]: kpi("Total consumption", f"{k['total']:,.1f}", "kWh", services.period_change(k['total'], k['prev_total']))
-with kc[1]: kpi("Average daily", f"{k['avg_daily']:,.2f}", "kWh", services.period_change(k['avg_daily'], k['prev_avg_daily']))
-with kc[2]: kpi("Peak day", k['peak_day'], f"{k['peak_val']:.1f} kWh", note="Highest daily total")
-with kc[3]: kpi("Top appliance", k['top_appliance'], "", note="Largest share this period")
+k = metrics.kpis(df, s, e, ps, pe, rate)
+peak_w, peak_t = metrics.peak_demand(metrics.slice_raw(ds.raw, s, e))
+c = st.columns(4)
+with c[0]: kpi("Total Energy", f"{k['total']:,.1f}", "kWh", k["total_delta"])
+with c[1]: kpi("Estimated Bill", f"₹{k['bill']:,.0f}", "", k["bill_delta"])
+with c[2]: kpi("Average Daily Usage", f"{k['avg_daily']:,.1f}", "kWh/day", k["avg_delta"])
+with c[3]: kpi("Peak Demand", f"{peak_w:,.0f}", "W", note=f"{peak_t:%d %b, %H:%M}" if peak_t is not None else "")
 
 st.write("")
-left, right = st.columns([2,1])
-with left.container(border=True):
-    st.subheader(f"{grain} consumption (vs previous period)")
-    if grain == "Daily":
-        cur = services.daily_totals(df, start, end)
-        prev = services.daily_totals(df, ps, pe)
-    elif grain == "Weekly":
-        cur = services.weekly_totals(df, start, end)
-        prev = services.weekly_totals(df, ps, pe)
-    else:
-        cur = services.monthly_totals(df, start, end)
-        prev = services.monthly_totals(df, ps, pe)
-    if cur.empty:
-        st.caption("No data for the selected period.")
-    else:
-        st.plotly_chart(charts.bar_compare(cur, prev), width="stretch")
-
-with right.container(border=True):
-    st.subheader("Share by appliance")
-    table = services.appliance_table(df, start, end)
-    if table.empty:
-        st.caption("No appliance data.")
-    else:
-        st.plotly_chart(charts.donut(table["Appliance"], table["Energy (kWh)"], f"{k['total']:,.1f}<br>kWh"), width="stretch")
+cur, prev = metrics.slice_period(df, s, e), metrics.slice_period(df, ps, pe)
+with st.container(border=True):
+    st.subheader("Historical Consumption")
+    st.caption(f"{k['total']:,.1f} kWh selected · {k['prev_total']:,.1f} kWh in the previous period")
+    gran = st.radio("Granularity", ["Daily", "Weekly", "Monthly"], horizontal=True, label_visibility="collapsed")
+    fn = {"Daily": metrics.daily, "Weekly": metrics.weekly, "Monthly": metrics.monthly}[gran]
+    st.plotly_chart(charts.bar_compare(fn(cur)["Total"], fn(prev)["Total"]), width="stretch")
 
 with st.container(border=True):
-    st.subheader("Hourly usage pattern (average kWh)")
-    hm = services.hourly_heatmap(df, start, end)
-    if hm.empty:
-        st.caption("Not enough data to build the heatmap.")
-    else:
-        st.plotly_chart(charts.heatmap(hm), width="stretch")
-
-footer(f"{report.get('source','dataset')} &bull; {len(df):,} readings")
+    st.subheader("Hourly Usage Heatmap")
+    st.caption("kWh per 2-hour block, last 10 dates up to the end of the selected period.")
+    st.plotly_chart(charts.heatmap(metrics.hourly_heatmap(df[:e + pd.Timedelta(days=1)])), width="stretch")
+footer(ds.name)

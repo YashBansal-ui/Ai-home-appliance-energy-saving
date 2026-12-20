@@ -1,99 +1,60 @@
-﻿import streamlit as st
 import pandas as pd
-import core.chart as charts
+import streamlit as st
+from core import charts, forecasts, metrics, services
+from core.state import get_dataset, header, tariff
 from core.theme import badge, footer, kpi
-from core import services
 
-st.markdown("<div class='ww-eyebrow'>Smart home dashboard</div>", unsafe_allow_html=True)
-st.markdown(
-    """<div class='ww-hero'><span class='ww-pill'>AI ENERGY INSIGHT</span>
-    <h2>Smarter choices. Lower energy bills.</h2>
-    <p>Find the appliances that use the most energy and see where you can save.</p></div>""",
-    unsafe_allow_html=True,
-)
+ds, rate = get_dataset(), tariff()
+df = ds.hourly
 
-df, report = services.get_data()
-min_d, max_d = services.get_date_bounds(df)
+st.markdown("<div class='ww-eyebrow'>⚡ Smart home dashboard</div>", unsafe_allow_html=True)
+s, e, ps, pe = header("Energy Overview", "Monitor your home's energy use, costs, and savings in one place.", df)
 
-# default to last 30 days in data
-default_end = max_d.date()
-default_start = max((max_d - pd.Timedelta(days=29)).date(), min_d.date())
-c1, c2 = st.columns([1, 1])
-with c1:
-    start = st.date_input("From", value=default_start, min_value=min_d.date(), max_value=max_d.date(), key="ov_start")
-with c2:
-    end = st.date_input("To", value=default_end, min_value=min_d.date(), max_value=max_d.date(), key="ov_end")
-if pd.Timestamp(start) > pd.Timestamp(end):
-    start, end = end, start
+st.markdown("""<div class='ww-hero'><span class='ww-pill'>AI ENERGY INSIGHT</span>
+<h2>Smarter choices. Lower energy bills.</h2><p>Find the appliances that use the most energy and see where you can save.</p></div>""",
+            unsafe_allow_html=True)
 
-k = services.kpis(df, start, end)
-# next-7-day forecast for the KPI card
-try:
-    fc = services.forecast(df, horizon_days=7)
-    forecast_7 = float(fc["future"].sum())
-    prev7 = float(services.daily_totals(df, pd.Timestamp(start), pd.Timestamp(end)).tail(7).sum())
-    forecast_delta = services.period_change(forecast_7, prev7) if prev7 else None
-except Exception:
-    forecast_7 = 0.0
-    forecast_delta = None
-
+k = metrics.kpis(df, s, e, ps, pe, rate)
+nxt = forecasts.next_day_kwh()                       # from your trained daily model
 c = st.columns(4)
-with c[0]:
-    kpi("Total energy used", f"{k['total']:,.1f}", "kWh", services.period_change(k['total'], k['prev_total']))
-with c[1]:
-    kpi("Estimated bill", f"Rs {k['bill']:,.0f}", "/ period", services.period_change(k['bill'], k['prev_bill']))
-with c[2]:
-    kpi("Average daily usage", f"{k['avg_daily']:,.2f}", "kWh", services.period_change(k['avg_daily'], k['prev_avg_daily']))
+with c[0]: kpi("Total Energy", f"{k['total']:,.1f}", "kWh", k["total_delta"])
+with c[1]: kpi("Estimated Bill", f"₹{k['bill']:,.0f}", "", k["bill_delta"])
+with c[2]: kpi("Average Daily Usage", f"{k['avg_daily']:,.1f}", "kWh/day", k["avg_delta"])
 with c[3]:
-    kpi("Forecast (next 7 days)", f"{forecast_7:,.1f}", "kWh", forecast_delta, lower_is_better=True,
-        note="Based on selected model")
+    if nxt:
+        kpi("Next-Day Prediction", f"{nxt[1]:,.1f}", "kWh", note=f"Forecast for {nxt[0]:%d %b} · ≈ ₹{nxt[1] * rate:,.0f}")
+    else:
+        kpi("Next-Day Prediction", "—", "", note="Run the update on the Data Upload page")
 
 st.write("")
-l, r = st.columns([2, 1])
-with l.container(border=True):
+left, right = st.columns([2, 1])
+cur, prev = metrics.slice_period(df, s, e), metrics.slice_period(df, ps, pe)
+with left.container(border=True):
     st.subheader("Energy Consumption Trend")
-    daily = services.daily_totals(df, start, end)
-    ps, pe = services.previous_period(start, end)
-    prev_daily = services.daily_totals(df, ps, pe)
-    if daily.empty:
-        st.caption("No data for the selected period.")
-    else:
-        st.plotly_chart(charts.area_trend(daily, prev_daily), width="stretch")
-
-with r.container(border=True):
+    st.plotly_chart(charts.area_trend(cur["Total"].resample("D").sum(), prev["Total"].resample("D").sum()), width="stretch")
+with right.container(border=True):
     st.subheader("Appliance Breakdown")
-    table = services.appliance_table(df, start, end)
-    if table.empty:
-        st.caption("No appliance data for the selected period.")
-    else:
-        st.plotly_chart(charts.donut(table["Appliance"], table["Energy (kWh)"], f"{k['total']:,.1f}<br>kWh total"), width="stretch")
+    t = metrics.appliance_table(df, s, e, ps, pe, rate)
+    st.plotly_chart(charts.donut(t["Appliance"], t["Energy (kWh)"], f"{k['total']:,.1f}<br>kWh total"), width="stretch")
 
 a, b = st.columns(2)
+an = services.get_anomalies(ds)
+an = an[(an.timestamp >= s) & (an.timestamp < e + pd.Timedelta(days=1))].head(3)
 with a.container(border=True):
     st.subheader("Recent Alerts")
-    an = services.anomalies(df, start, end)
-    if an is None or an.empty:
-        st.caption("No unusual activity detected for the selected period.")
-    else:
-        for _, row in an.head(5).iterrows():
-            d = pd.Timestamp(row["date"]).strftime("%d %b %Y")
-            pct = f" &bull; {row['pct_above']:.0f}% above baseline" if row.get("pct_above", 0) else ""
-            st.markdown(
-                f"**{row['appliance']} usage spike** {badge(row['severity'])}<br>"
-                f"<span class='ww-kpi-label'>{d} &bull; {row['energy_kwh']:.2f} kWh{pct}</span>",
-                unsafe_allow_html=True,
-            )
-            st.write("")
-
+    if an.empty:
+        st.caption("No unusual activity in the selected period.")
+    for _, row in an.iterrows():
+        st.markdown(f"⚠️ **{row.appliance} usage spike** {badge(row.severity)}<br><span class='ww-kpi-label'>"
+                    f"{row.timestamp:%d %b %Y, %H:%M} · {row.power_w:,.0f} W · {row.x_typical:.1f}× typical load</span>",
+                    unsafe_allow_html=True)
 with b.container(border=True):
     st.subheader("Saving Opportunity")
-    recs = services.recommendations(df, start, end)
-    if not recs:
-        st.caption("Select a period with usage data to see suggestions.")
+    rec = services.recs(cur, rate)
+    if rec:
+        st.markdown(f"**{rec[0]['title']}**")
+        st.caption(rec[0]["reason"])
+        st.success(f"Potential saving ≈ {rec[0]['saving_kwh']:.1f} kWh (₹{rec[0]['saving_rs']:,.0f}) in this period")
     else:
-        r0 = recs[0]
-        st.markdown(f"**{r0['title']}**")
-        st.caption(r0["reason"])
-        st.success(f"Potential saving ~ {r0['saving_kwh']:.1f} kWh (Rs {r0['saving_rs']:,.0f}) this period")
-
-footer(f"{report.get('source','dataset')} &bull; {report.get('start','?')[:10]} to {report.get('end','?')[:10]}")
+        st.caption("Select a period with appliance readings to see suggestions.")
+footer(ds.name)

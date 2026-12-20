@@ -1,0 +1,11 @@
+/* ===== sidebar.css : the dark navy navigation ===== */
+[data-testid="stSidebar"]   { background: var(--navy); }
+[data-testid="stSidebar"] * { color: #E2E8F0; }
+[data-testid="stSidebar"] a { border-radius: 10px; }
+
+/* active page */
+[data-testid="stSidebar"] a[aria-current="page"]   { background: rgba(45, 212, 191, .15); }
+[data-testid="stSidebar"] a[aria-current="page"] * { color: #2DD4BF !important; font-weight: 600; }
+
+.ww-side-note { font-size: .75rem; color: #A9B8CC; line-height: 1.4; }
+.ww-side-warn { font-size: .75rem; color: #FCD34D; line-height: 1.4; }

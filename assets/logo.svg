@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48">
+<rect x="4" y="6" width="36" height="36" rx="10" fill="#2DD4BF"/>
+<path d="M24 12 L16 26 H23 L21 36 L30 21 H23 Z" fill="#0B2545"/>
+<text x="50" y="26" font-family="Arial" font-weight="700" font-size="18" fill="#FFFFFF">Wattwise.</text>
+<text x="50" y="39" font-family="Arial" font-size="8" letter-spacing="1" fill="#7DD3C8">AI ENERGY SAVER</text>
+</svg>

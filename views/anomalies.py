@@ -1,81 +1,59 @@
-﻿import streamlit as st
 import pandas as pd
+import streamlit as st
+from analysis.anomalies import appliance_anomaly_analysis
+from core import charts, metrics, services
+from core.state import get_dataset, header
 from core.theme import badge, footer, kpi
-from core import services
-from core.state import get_settings
 
-st.markdown("<div class='ww-eyebrow'>Detection</div>", unsafe_allow_html=True)
-st.title("Anomaly Detection")
+ds = get_dataset()
+s, e, ps, pe = header("Anomaly Detection", "Review unusual appliance activity against typical load.", ds.hourly)
 
-df, report = services.get_data()
-settings = get_settings()
-min_d, max_d = services.get_date_bounds(df)
+# Labels only exist if the data file has Anomaly_Flag / Anomaly_Appliance columns.
+if ds.has_labels:
+    source = st.radio("Source", ["Dataset labels", "Model detection"], horizontal=True)
+else:
+    source = "Model detection"
+    st.caption("The data file has no anomaly labels, so readings are checked with the model in `insights/anomaly.py`.")
 
-c1, c2, c3 = st.columns([1,1,1])
-with c1:
-    start = st.date_input("From", value=max((max_d - pd.Timedelta(days=29)).date(), min_d.date()),
-                          min_value=min_d.date(), max_value=max_d.date(), key="an_start")
-with c2:
-    end = st.date_input("To", value=max_d.date(), min_value=min_d.date(), max_value=max_d.date(), key="an_end")
-with c3:
-    detector = st.selectbox("Detector", services.detector_names(),
-                            index=services.detector_names().index(settings.get("anomaly_model","Sklearn Isolation Forest"))
-                            if settings.get("anomaly_model") in services.detector_names() else 0)
-if pd.Timestamp(start) > pd.Timestamp(end):
-    start, end = end, start
+an_all = services.get_anomalies(ds, source)
+an = an_all[(an_all.timestamp >= s) & (an_all.timestamp < e + pd.Timedelta(days=1))]
 
-an = services.anomalies(df, start, end, model_name=detector)
-labels = services.anomaly_labels(df, start, end)
+if source == "Model detection" and ds.has_labels:                       # score the detector against the labels
+    ev = services.anomaly_eval(ds, ds.key)
+    c = st.columns(4)
+    with c[0]: kpi("Precision", f"{ev['precision'] * 100:.0f}", "%", note="flags that were real")
+    with c[1]: kpi("Recall", f"{ev['recall'] * 100:.0f}", "%", note=f"{ev['true_positives']} of {ev['labelled']} labelled")
+    with c[2]: kpi("F1", f"{ev['f1']:.2f}", "", note="vs. dataset labels")
+    with c[3]: kpi("Flags", f"{ev['detected']}", "", note="whole dataset")
+    st.write("")
 
-c = st.columns(4)
-with c[0]: kpi("Detected anomalies", str(len(an)), "", note=f"Detector: {detector}")
-with c[1]: kpi("High severity", str(int((an['severity']=='High').sum()) if not an.empty else 0), "", note="Needs attention")
-with c[2]: kpi("Labelled (dataset)", str(len(labels)), "", note="From Anomaly_Flag ground truth")
-with c[3]:
-    top = an['appliance'].value_counts().index[0] if not an.empty else "-"
-    kpi("Most flagged appliance", str(top), "", note="In selected period")
-
-st.write("")
-f1, f2 = st.columns([1,2])
-with f1:
-    sev_filter = st.multiselect("Severity filter", ["High","Medium","Low"], default=["High","Medium","Low"])
-with f2:
-    app_filter = st.multiselect("Appliance filter", sorted(an['appliance'].unique().tolist()) if not an.empty else [])
-
-view = an.copy()
-if not view.empty:
-    if sev_filter:
-        view = view[view['severity'].isin(sev_filter)]
-    if app_filter:
-        view = view[view['appliance'].isin(app_filter)]
-
-with st.container(border=True):
-    st.subheader("Detected anomalies")
+left, right = st.columns([2, 1])
+with left.container(border=True):
+    st.subheader("Usage Alerts")
+    st.caption(f"{len(an)} anomalies in the selected period. Severity = reading ÷ the appliance's typical active load.")
+    sev = st.selectbox("Severity", ["All severities", "High", "Moderate", "Low"], label_visibility="collapsed")
+    view = an if sev == "All severities" else an[an.severity == sev]
     if view.empty:
-        st.caption("No anomalies match the current filters.")
-    else:
-        show = view.copy()
-        show["date"] = pd.to_datetime(show["date"]).dt.strftime("%Y-%m-%d")
-        st.dataframe(
-            show.rename(columns={"date":"Date","appliance":"Appliance","energy_kwh":"Energy (kWh)",
-                                 "expected_kwh":"Baseline (kWh)","pct_above":"% Above baseline","severity":"Severity"}),
-            width="stretch", hide_index=True,
-            column_config={
-                "Energy (kWh)": st.column_config.NumberColumn(format="%.3f"),
-                "Baseline (kWh)": st.column_config.NumberColumn(format="%.3f"),
-                "% Above baseline": st.column_config.NumberColumn(format="%.1f%%"),
-            },
-        )
-
-with st.container(border=True):
-    st.subheader("Ground-truth labelled anomalies (from dataset)")
-    if labels.empty:
-        st.caption("No labelled anomalies in this period (or dataset has no Anomaly_Flag column).")
-    else:
-        show2 = labels.copy()
-        show2["date"] = pd.to_datetime(show2["date"]).dt.strftime("%Y-%m-%d")
-        st.dataframe(show2.rename(columns={"date":"Date","appliance":"Appliance","energy_kwh":"Energy (kWh)","severity":"Severity"}),
-                     width="stretch", hide_index=True)
-
-st.info("Anomaly logic lives in `ml/anomaly.py`. Detected anomalies are model/rule-based; dataset labels shown above are the ground-truth Anomaly_Flag from the data.")
-footer(f"{report.get('source','dataset')}")
+        st.caption("Nothing unusual found.")
+    for _, x in view.head(40).iterrows():
+        a, b = st.columns([5, 1])
+        a.markdown(f"⚠️ **{x.appliance} usage spike**<br><span class='ww-kpi-label'>{x.timestamp:%d %b %Y, %H:%M} · "
+                   f"{x.power_w:,.0f} W · {x.x_typical:.1f}× its typical {x.typical_w:,.0f} W</span>", unsafe_allow_html=True)
+        b.markdown(badge(x.severity), unsafe_allow_html=True)
+        st.divider()
+with right.container(border=True):
+    st.subheader("By appliance")
+    if source == "Dataset labels":
+        summary = appliance_anomaly_analysis(metrics.slice_raw(ds.raw, s, e))          # your function
+        st.caption("from `appliance_anomaly_analysis`")
+        if len(summary):
+            st.plotly_chart(charts.bar_series(summary["Anomaly_Count"], ytitle="count"), width="stretch")
+        else:
+            st.caption("None")
+    elif len(an):
+        st.plotly_chart(charts.bar_series(an.appliance.value_counts(), ytitle="count"), width="stretch")
+if len(an):
+    with st.container(border=True):
+        st.subheader("Timeline")
+        st.plotly_chart(charts.anomaly_scatter(an), width="stretch")
+footer(ds.name)

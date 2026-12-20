@@ -1,92 +1,78 @@
-import streamlit as st
+import shutil
+from datetime import datetime
 import pandas as pd
-from core.data_loader import load_source
-from core.state import init_state
-from core.theme import footer
+import streamlit as st
 
-st.markdown("<div class='ww-eyebrow'>Data</div>", unsafe_allow_html=True)
-st.title("Data Upload")
+import update_pipeline
+from core import data as data_tools
+from core import forecasts
+from core.config import DATA_PATH
+from core.state import clear_caches, get_dataset
+from core.theme import page_title
 
-init_state()
+ds = get_dataset()
+page_title("Data Upload", "Replace the main data file, then update the predictions with your models.")
 
-st.markdown("""
-Upload a CSV or Excel file with energy readings. The app will normalise it to the canonical schema
-(timestamp + appliance kWh columns + Total). 
+# ================================================================= 1. current data
+with st.container(border=True):
+    st.subheader("1. Current data")
+    st.write(f"**{DATA_PATH.name}** — {len(ds.raw):,} readings, {len(ds.appliances)} appliances, "
+             f"{ds.raw.timestamp.min():%d %b %Y} → {ds.raw.timestamp.max():%d %b %Y}. "
+             f"File saved {datetime.fromtimestamp(DATA_PATH.stat().st_mtime):%d %b %Y, %H:%M}.")
+    st.caption(f"Path: `{DATA_PATH}`")
 
-**Supported formats**
-- The bundled synthetic format: `Month, Date(day-of-month), hour(1-24), minute(0/1)` + appliance watt columns.
-- Any CSV/XLSX with a timestamp/date column and numeric energy/power columns.
-""")
+# ================================================================= 2. upload new data
+with st.container(border=True):
+    st.subheader("2. Upload new data (optional)")
+    st.caption("Same layout as power_data.csv: Month, Date, day, hour (1–24), minute (0/1) and one column per appliance in W. "
+               "The old file is backed up first.")
+    f = st.file_uploader("CSV / Excel file", type=["csv", "xls", "xlsx"])
+    if f:
+        new_df = data_tools.read_upload(f)
+        st.dataframe(new_df.head(15), width="stretch")
+        rep = data_tools.validate_upload(new_df)
+        st.write(f"**{len(new_df):,}** rows · **{len(rep['appliances'])}** appliance columns")
+        for level, msg in rep["issues"]:
+            (st.error if level == "error" else st.warning)(msg)
+        if rep["ok"] and st.button("Save as the main data file", type="primary"):
+            backup_dir = DATA_PATH.parent / "backup"
+            backup_dir.mkdir(exist_ok=True)
+            shutil.copy(DATA_PATH, backup_dir / f"power_data_{datetime.now():%Y%m%d_%H%M%S}.csv")
+            new_df.to_csv(DATA_PATH, index=False)
+            clear_caches()
+            st.success("Saved. Now run step 3 so the predictions use the new data.")
+            st.rerun()
 
-uploaded = st.file_uploader("Upload energy dataset (CSV or XLSX)", type=["csv", "xlsx", "xls"])
+# ================================================================= 3. update models
+with st.container(border=True):
+    st.subheader("3. Update predictions")
+    if forecasts.is_stale():
+        st.warning("The predictions are older than the data file – run the update.")
+    st.caption("Runs your model scripts one after another (see `update_pipeline.py`). Training the hourly appliance models takes the longest.")
 
-col1, col2 = st.columns([1,1])
-with col1:
-    use_default = st.button("Use bundled sample dataset", use_container_width=True)
-with col2:
-    clear = st.button("Clear uploaded data", use_container_width=True)
+    chosen = [s["id"] for s in update_pipeline.STEPS
+              if st.checkbox(s["name"], value=s["default"], key=f"step_{s['id']}")]
 
-if clear:
-    st.session_state["uploaded_df"] = None
-    st.session_state["data_source"] = "Bundled sample dataset"
-    st.success("Reverted to bundled sample dataset.")
+    if st.button("🔄 Update predictions", type="primary", disabled=not chosen):
+        steps = [s for s in update_pipeline.STEPS if s["id"] in chosen]
+        bar = st.progress(0.0)
+        results = []
+        for i, step in enumerate(steps):
+            with st.spinner(f"Running: {step['name']} …"):
+                result = update_pipeline.run_step(step)
+            results.append(result)
+            bar.progress((i + 1) / len(steps))
+            if not result["ok"]:
+                break
+        st.session_state["update_results"] = results
+        clear_caches()
+        st.rerun()
 
-if use_default:
-    st.session_state["uploaded_df"] = None
-    st.session_state["data_source"] = "Bundled sample dataset"
-    st.rerun()
+    for r in st.session_state.get("update_results", []):
+        icon = "✅" if r["ok"] else "❌"
+        with st.expander(f"{icon} {r['name']} — {r['seconds']:.0f} s", expanded=not r["ok"]):
+            st.code(r["log"] or "(no output)")
 
-if uploaded is not None:
-    try:
-        df, report = load_source(uploaded, source_name=uploaded.name)
-        st.session_state["uploaded_df"] = df
-        st.session_state["data_source"] = uploaded.name
-        st.success(f"Loaded {report['rows_out']:,} rows from {uploaded.name}.")
-
-        with st.container(border=True):
-            st.subheader("Load report")
-            st.write({
-                "source": report.get("source"),
-                "rows_in": report.get("rows_in"),
-                "rows_out": report.get("rows_out"),
-                "start": report.get("start"),
-                "end": report.get("end"),
-                "watts_converted_to_kwh": report.get("watts_converted"),
-            })
-            if report.get("notes"):
-                st.caption("Notes: " + " | ".join(report["notes"]))
-            if report.get("mapped"):
-                st.caption("Mapped columns:")
-                st.json(report["mapped"])
-
-        with st.container(border=True):
-            st.subheader("Preview (first 50 rows)")
-            st.dataframe(df.head(50), use_container_width=True)
-
-        with st.container(border=True):
-            st.subheader("Summary")
-            c = st.columns(4)
-            with c[0]: st.metric("Rows", f"{len(df):,}")
-            with c[1]: st.metric("From", str(df.index.min())[:10] if len(df) else "-")
-            with c[2]: st.metric("To", str(df.index.max())[:10] if len(df) else "-")
-            with c[3]: st.metric("Total kWh", f"{df['Total'].sum():,.1f}" if len(df) else "0")
-    except Exception as e:
-        st.error(f"Could not read this file: {e}")
-        st.exception(e)
-else:
-    st.info("No file uploaded. The app is using the bundled sample dataset.")
-    # show current data summary
-    from core.services import get_data
-    df, report = get_data()
-    with st.container(border=True):
-        st.subheader("Current dataset")
-        st.write({
-            "source": report.get("source"),
-            "rows": report.get("rows_out", len(df)),
-            "start": report.get("start"),
-            "end": report.get("end"),
-        })
-        if report.get("notes"):
-            st.caption("Notes: " + " | ".join(report["notes"]))
-
-footer("Uploaded data is kept in session memory only (not saved to disk).")
+    st.markdown("**Prediction files**")
+    rows = [{"Output": forecasts.LABELS[n], "Last updated": forecasts.updated_at(n)} for n in forecasts.LABELS]
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")

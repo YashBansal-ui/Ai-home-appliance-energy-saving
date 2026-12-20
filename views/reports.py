@@ -1,67 +1,39 @@
-﻿import streamlit as st
 import pandas as pd
-from core.theme import footer, kpi
-from core import services
+import streamlit as st
+from core import forecasts, metrics, services
+from core.state import get_dataset, header, tariff
+from core.theme import footer
 
-st.markdown("<div class='ww-eyebrow'>Export</div>", unsafe_allow_html=True)
-st.title("Reports")
+ds, rate = get_dataset(), tariff()
+df = ds.hourly
+s, e, ps, pe = header("Reports", "Review and download your usage, cost, and forecast data.", df)
 
-df, report = services.get_data()
-min_d, max_d = services.get_date_bounds(df)
+usage = metrics.daily(metrics.slice_period(df, s, e)).round(3)
+cost = usage[["Total"]].rename(columns={"Total": "energy_kwh"})
+cost["cost_inr"] = cost["energy_kwh"] * rate
+an = services.get_anomalies(ds)
+an = an[(an.timestamp >= s) & (an.timestamp < e + pd.Timedelta(days=1))].set_index("timestamp")
 
-c1, c2 = st.columns([1,1])
-with c1:
-    start = st.date_input("From", value=max((max_d - pd.Timedelta(days=29)).date(), min_d.date()),
-                          min_value=min_d.date(), max_value=max_d.date(), key="rp_start")
-with c2:
-    end = st.date_input("To", value=max_d.date(), min_value=min_d.date(), max_value=max_d.date(), key="rp_end")
-if pd.Timestamp(start) > pd.Timestamp(end):
-    start, end = end, start
+cards = [("Energy usage", f"{usage['Total'].sum():,.1f} kWh", "Daily kWh per appliance group.", usage, "energy_usage.csv"),
+         ("Cost breakdown", f"₹{cost['cost_inr'].sum():,.0f}", f"At ₹{rate:.2f}/kWh; excludes fixed charges and taxes.", cost, "cost_breakdown.csv"),
+         ("Anomalies", f"{len(an)}", "Flagged readings in the selected period.", an, "anomalies.csv")]
 
-k = services.kpis(df, start, end)
-table = services.appliance_table(df, start, end)
-daily = services.daily_totals(df, start, end).rename("Total_kWh").reset_index()
-daily.columns = ["Date", "Total_kWh"]
-an = services.anomalies(df, start, end)
-recs = services.recommendations(df, start, end)
-fc = services.forecast(df)
+house = forecasts.get("daily_household")                           # from your trained models
+if house is not None:
+    f = house["future_predictions"][["Ensemble"]].rename(columns={"Ensemble": "predicted_kwh"})
+    f["est_cost_inr"] = f["predicted_kwh"] * rate
+    cards.append(("Household forecast", f"{f['predicted_kwh'].sum():,.1f} kWh", "Next 7 days with estimated cost.", f, "forecast_household_daily.csv"))
+app = forecasts.get("daily_appliances")
+if app is not None:
+    rows = {a: d["Linear Regression"] for a, d in app["future_predictions"].items()}
+    f = pd.DataFrame(rows)
+    cards.append(("Appliance forecast", f"{f.values.sum():,.1f} kWh", "Next 3 days per appliance (kWh).", f, "forecast_appliances_daily.csv"))
 
-c = st.columns(4)
-with c[0]: kpi("Total energy", f"{k['total']:,.1f}", "kWh")
-with c[1]: kpi("Estimated bill", f"Rs {k['bill']:,.0f}", "")
-with c[2]: kpi("Appliances", str(len(table)), "")
-with c[3]: kpi("Anomalies", str(len(an)), "")
-
-st.write("")
-st.subheader("Download")
-
-d1, d2, d3 = st.columns(3)
-with d1:
-    st.download_button("Download daily usage (CSV)", daily.to_csv(index=False).encode("utf-8"),
-                       file_name="daily_usage.csv", mime="text/csv", width="stretch")
-with d2:
-    st.download_button("Download appliance summary (CSV)", table.to_csv(index=False).encode("utf-8"),
-                       file_name="appliance_summary.csv", mime="text/csv", width="stretch")
-with d3:
-    fut = fc["future"].rename("Predicted_kWh").reset_index()
-    fut.columns = ["Date", "Predicted_kWh"]
-    st.download_button("Download forecast (CSV)", fut.to_csv(index=False).encode("utf-8"),
-                       file_name="forecast.csv", mime="text/csv", width="stretch")
-
-d4, d5, _ = st.columns(3)
-with d4:
-    st.download_button("Download anomalies (CSV)", an.to_csv(index=False).encode("utf-8") if not an.empty else "no anomalies".encode(),
-                       file_name="anomalies.csv", mime="text/csv", width="stretch")
-with d5:
-    rec_df = pd.DataFrame(recs)
-    st.download_button("Download recommendations (CSV)", rec_df.to_csv(index=False).encode("utf-8") if not rec_df.empty else "no recommendations".encode(),
-                       file_name="recommendations.csv", mime="text/csv", width="stretch")
-
-with st.container(border=True):
-    st.subheader("Appliance summary preview")
-    st.dataframe(table, width="stretch", hide_index=True)
-with st.container(border=True):
-    st.subheader("Daily usage preview")
-    st.dataframe(daily.tail(30), width="stretch", hide_index=True)
-
-footer(f"{report.get('source','dataset')}")
+for start in range(0, len(cards), 3):
+    for col, (title, value, note, data, fname) in zip(st.columns(3), cards[start:start + 3]):
+        with col.container(border=True):
+            st.caption(title)
+            st.markdown(f"### {value}")
+            st.caption(note)
+            st.download_button("⬇ Download CSV", data.to_csv().encode(), fname, "text/csv", key=fname)
+footer(ds.name)
