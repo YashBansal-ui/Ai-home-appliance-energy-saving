@@ -1,9 +1,8 @@
-import streamlit as st
+﻿import streamlit as st
 import pandas as pd
 import core.chart as charts
 from core.theme import footer, kpi
 from core import services
-from analysis.metrics import pct_change, previous_period
 
 st.markdown("<div class='ww-eyebrow'>Usage</div>", unsafe_allow_html=True)
 st.title("Energy Consumption")
@@ -23,10 +22,10 @@ if pd.Timestamp(start) > pd.Timestamp(end):
     start, end = end, start
 
 k = services.kpis(df, start, end)
-ps, pe = previous_period(start, end)
+ps, pe = services.previous_period(start, end)
 kc = st.columns(4)
-with kc[0]: kpi("Total consumption", f"{k['total']:,.1f}", "kWh", pct_change(k['total'], k['prev_total']))
-with kc[1]: kpi("Average daily", f"{k['avg_daily']:,.2f}", "kWh", pct_change(k['avg_daily'], k['prev_avg_daily']))
+with kc[0]: kpi("Total consumption", f"{k['total']:,.1f}", "kWh", services.period_change(k['total'], k['prev_total']))
+with kc[1]: kpi("Average daily", f"{k['avg_daily']:,.2f}", "kWh", services.period_change(k['avg_daily'], k['prev_avg_daily']))
 with kc[2]: kpi("Peak day", k['peak_day'], f"{k['peak_val']:.1f} kWh", note="Highest daily total")
 with kc[3]: kpi("Top appliance", k['top_appliance'], "", note="Largest share this period")
 
@@ -46,7 +45,7 @@ with left.container(border=True):
     if cur.empty:
         st.caption("No data for the selected period.")
     else:
-        st.plotly_chart(charts.bar_compare(cur, prev), use_container_width=True)
+        st.plotly_chart(charts.bar_compare(cur, prev), width="stretch")
 
 with right.container(border=True):
     st.subheader("Share by appliance")
@@ -54,7 +53,7 @@ with right.container(border=True):
     if table.empty:
         st.caption("No appliance data.")
     else:
-        st.plotly_chart(charts.donut(table["Appliance"], table["Energy (kWh)"], f"{k['total']:,.1f}<br>kWh"), use_container_width=True)
+        st.plotly_chart(charts.donut(table["Appliance"], table["Energy (kWh)"], f"{k['total']:,.1f}<br>kWh"), width="stretch")
 
 with st.container(border=True):
     st.subheader("Hourly usage pattern (average kWh)")
@@ -62,6 +61,6 @@ with st.container(border=True):
     if hm.empty:
         st.caption("Not enough data to build the heatmap.")
     else:
-        st.plotly_chart(charts.heatmap(hm), use_container_width=True)
+        st.plotly_chart(charts.heatmap(hm), width="stretch")
 
 footer(f"{report.get('source','dataset')} &bull; {len(df):,} readings")

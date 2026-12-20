@@ -1,4 +1,4 @@
-import streamlit as st
+﻿import streamlit as st
 import pandas as pd
 from core.theme import badge, footer, kpi
 from core import services
@@ -24,17 +24,8 @@ with c3:
 if pd.Timestamp(start) > pd.Timestamp(end):
     start, end = end, start
 
-# run selected detector (override setting for this view)
-settings_local = dict(settings)
-from ml.anomaly import detect as detect_anomalies
-an = detect_anomalies(detector, df, start, end,
-                      moderate_pct=float(settings.get("anomaly_moderate_pct",30)),
-                      high_pct=float(settings.get("anomaly_high_pct",100)),
-                      window_days=int(settings.get("anomaly_window_days",14)))
-
-# also show ground-truth labels count for context
-from ml.anomaly import detect_from_labels
-labels = detect_from_labels(df, start, end)
+an = services.anomalies(df, start, end, model_name=detector)
+labels = services.anomaly_labels(df, start, end)
 
 c = st.columns(4)
 with c[0]: kpi("Detected anomalies", str(len(an)), "", note=f"Detector: {detector}")
@@ -68,7 +59,7 @@ with st.container(border=True):
         st.dataframe(
             show.rename(columns={"date":"Date","appliance":"Appliance","energy_kwh":"Energy (kWh)",
                                  "expected_kwh":"Baseline (kWh)","pct_above":"% Above baseline","severity":"Severity"}),
-            use_container_width=True, hide_index=True,
+            width="stretch", hide_index=True,
             column_config={
                 "Energy (kWh)": st.column_config.NumberColumn(format="%.3f"),
                 "Baseline (kWh)": st.column_config.NumberColumn(format="%.3f"),
@@ -84,7 +75,7 @@ with st.container(border=True):
         show2 = labels.copy()
         show2["date"] = pd.to_datetime(show2["date"]).dt.strftime("%Y-%m-%d")
         st.dataframe(show2.rename(columns={"date":"Date","appliance":"Appliance","energy_kwh":"Energy (kWh)","severity":"Severity"}),
-                     use_container_width=True, hide_index=True)
+                     width="stretch", hide_index=True)
 
-st.info("Anomaly logic lives in `ml/anomaly.py`. To plug in your own model, add a detector function and register it in `DETECTORS` (keep the same output columns).")
+st.info("Anomaly logic lives in `ml/anomaly.py`. Detected anomalies are model/rule-based; dataset labels shown above are the ground-truth Anomaly_Flag from the data.")
 footer(f"{report.get('source','dataset')}")

@@ -1,9 +1,8 @@
-import streamlit as st
+﻿import streamlit as st
 import pandas as pd
 import core.chart as charts
 from core.theme import badge, footer, kpi
 from core import services
-from analysis.metrics import pct_change, previous_period, filter_range
 
 st.markdown("<div class='ww-eyebrow'>Smart home dashboard</div>", unsafe_allow_html=True)
 st.markdown(
@@ -33,18 +32,18 @@ try:
     fc = services.forecast(df, horizon_days=7)
     forecast_7 = float(fc["future"].sum())
     prev7 = float(services.daily_totals(df, pd.Timestamp(start), pd.Timestamp(end)).tail(7).sum())
-    forecast_delta = pct_change(forecast_7, prev7) if prev7 else None
+    forecast_delta = services.period_change(forecast_7, prev7) if prev7 else None
 except Exception:
     forecast_7 = 0.0
     forecast_delta = None
 
 c = st.columns(4)
 with c[0]:
-    kpi("Total energy used", f"{k['total']:,.1f}", "kWh", pct_change(k['total'], k['prev_total']))
+    kpi("Total energy used", f"{k['total']:,.1f}", "kWh", services.period_change(k['total'], k['prev_total']))
 with c[1]:
-    kpi("Estimated bill", f"Rs {k['bill']:,.0f}", "/ period", pct_change(k['bill'], k['prev_bill']))
+    kpi("Estimated bill", f"Rs {k['bill']:,.0f}", "/ period", services.period_change(k['bill'], k['prev_bill']))
 with c[2]:
-    kpi("Average daily usage", f"{k['avg_daily']:,.2f}", "kWh", pct_change(k['avg_daily'], k['prev_avg_daily']))
+    kpi("Average daily usage", f"{k['avg_daily']:,.2f}", "kWh", services.period_change(k['avg_daily'], k['prev_avg_daily']))
 with c[3]:
     kpi("Forecast (next 7 days)", f"{forecast_7:,.1f}", "kWh", forecast_delta, lower_is_better=True,
         note="Based on selected model")
@@ -54,12 +53,12 @@ l, r = st.columns([2, 1])
 with l.container(border=True):
     st.subheader("Energy Consumption Trend")
     daily = services.daily_totals(df, start, end)
-    ps, pe = previous_period(start, end)
+    ps, pe = services.previous_period(start, end)
     prev_daily = services.daily_totals(df, ps, pe)
     if daily.empty:
         st.caption("No data for the selected period.")
     else:
-        st.plotly_chart(charts.area_trend(daily, prev_daily), use_container_width=True)
+        st.plotly_chart(charts.area_trend(daily, prev_daily), width="stretch")
 
 with r.container(border=True):
     st.subheader("Appliance Breakdown")
@@ -67,7 +66,7 @@ with r.container(border=True):
     if table.empty:
         st.caption("No appliance data for the selected period.")
     else:
-        st.plotly_chart(charts.donut(table["Appliance"], table["Energy (kWh)"], f"{k['total']:,.1f}<br>kWh total"), use_container_width=True)
+        st.plotly_chart(charts.donut(table["Appliance"], table["Energy (kWh)"], f"{k['total']:,.1f}<br>kWh total"), width="stretch")
 
 a, b = st.columns(2)
 with a.container(border=True):

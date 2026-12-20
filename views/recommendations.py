@@ -1,8 +1,7 @@
-import streamlit as st
+﻿import streamlit as st
 import pandas as pd
 from core.theme import badge, footer, kpi
 from core import services
-from analysis.metrics import pct_change
 
 st.markdown("<div class='ww-eyebrow'>AI guidance</div>", unsafe_allow_html=True)
 st.title("AI Recommendations")

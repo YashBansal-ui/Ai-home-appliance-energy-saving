@@ -45,7 +45,7 @@ DEFAULT_SETTINGS = {
     "tariff": 8.0,            # INR per kWh
     "fixed_charge": 0.0,      # INR per month
     "forecast_horizon_days": 7,
-    "forecast_model": "Sklearn Linear Regression",
+    "forecast_model": "Daily Ensemble (project model)",
     "anomaly_model": "Sklearn Isolation Forest",
     "anomaly_moderate_pct": 30,   # % above baseline -> Moderate
     "anomaly_high_pct": 100,      # % above baseline -> High

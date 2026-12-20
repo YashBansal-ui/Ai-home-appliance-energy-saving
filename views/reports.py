@@ -1,4 +1,4 @@
-import streamlit as st
+﻿import streamlit as st
 import pandas as pd
 from core.theme import footer, kpi
 from core import services
@@ -38,30 +38,30 @@ st.subheader("Download")
 d1, d2, d3 = st.columns(3)
 with d1:
     st.download_button("Download daily usage (CSV)", daily.to_csv(index=False).encode("utf-8"),
-                       file_name="daily_usage.csv", mime="text/csv", use_container_width=True)
+                       file_name="daily_usage.csv", mime="text/csv", width="stretch")
 with d2:
     st.download_button("Download appliance summary (CSV)", table.to_csv(index=False).encode("utf-8"),
-                       file_name="appliance_summary.csv", mime="text/csv", use_container_width=True)
+                       file_name="appliance_summary.csv", mime="text/csv", width="stretch")
 with d3:
     fut = fc["future"].rename("Predicted_kWh").reset_index()
     fut.columns = ["Date", "Predicted_kWh"]
     st.download_button("Download forecast (CSV)", fut.to_csv(index=False).encode("utf-8"),
-                       file_name="forecast.csv", mime="text/csv", use_container_width=True)
+                       file_name="forecast.csv", mime="text/csv", width="stretch")
 
 d4, d5, _ = st.columns(3)
 with d4:
     st.download_button("Download anomalies (CSV)", an.to_csv(index=False).encode("utf-8") if not an.empty else "no anomalies".encode(),
-                       file_name="anomalies.csv", mime="text/csv", use_container_width=True)
+                       file_name="anomalies.csv", mime="text/csv", width="stretch")
 with d5:
     rec_df = pd.DataFrame(recs)
     st.download_button("Download recommendations (CSV)", rec_df.to_csv(index=False).encode("utf-8") if not rec_df.empty else "no recommendations".encode(),
-                       file_name="recommendations.csv", mime="text/csv", use_container_width=True)
+                       file_name="recommendations.csv", mime="text/csv", width="stretch")
 
 with st.container(border=True):
     st.subheader("Appliance summary preview")
-    st.dataframe(table, use_container_width=True, hide_index=True)
+    st.dataframe(table, width="stretch", hide_index=True)
 with st.container(border=True):
     st.subheader("Daily usage preview")
-    st.dataframe(daily.tail(30), use_container_width=True, hide_index=True)
+    st.dataframe(daily.tail(30), width="stretch", hide_index=True)
 
 footer(f"{report.get('source','dataset')}")

@@ -1,4 +1,4 @@
-import streamlit as st
+﻿import streamlit as st
 from core.state import get_settings, update_settings
 from core.theme import footer
 from core import services
@@ -21,9 +21,9 @@ with st.container(border=True):
     c1, c2 = st.columns(2)
     with c1:
         model_name = st.selectbox("Forecast model", services.model_names(),
-                                  index=services.model_names().index(s.get("forecast_model","Sklearn Linear Regression"))
+                                  index=services.model_names().index(s.get("forecast_model","Daily Ensemble (project model)"))
                                   if s.get("forecast_model") in services.model_names() else 0)
-        st.caption("To use your own model, edit `ml/forecaster.py` (see `MyModel`) and select it here.")
+        st.caption("Default uses the project's trained daily ensemble prediction model (loaded from `ml/models/daily_household.pkl`).")
     with c2:
         horizon = st.slider("Default forecast horizon (days)", 3, 30, int(s.get("forecast_horizon_days", 7)))
 
@@ -56,11 +56,11 @@ st.write("")
 with st.container(border=True):
     st.subheader("Where to plug in your own model")
     st.markdown("""
-- **Forecast model**: `ml/forecaster.py` ? implement `fit(y)` and `predict(horizon)` in `MyModel` (or load your `.pkl`/`.joblib` there). Register it in `MODELS`. The app will show it in the model selector automatically.
-- **Anomaly model**: `ml/anomaly.py` ? add a detector function returning the standard columns and register it in `DETECTORS`.
-- **Recommendations**: `ml/recommender.py` ? replace `recommend()` logic.
-- **Data analysis**: `analysis/metrics.py` ? aggregation/KPI logic used by all pages.
-- **Data loading/mapping**: `core/data_loader.py` ? normalises any CSV/XLSX into the canonical schema.
+- **Forecast model**: `ml/forecaster.py` — the default "Daily Ensemble (project model)" loads the saved prediction output from `ml/models/daily_household.pkl` (same model used by the prediction pipeline). You can also implement `fit(y)` / `predict(horizon)` in `MyModel` or load another pickle and register it in `MODELS`.
+- **Anomaly model**: `ml/anomaly.py` — add a detector function returning the standard columns and register it in `DETECTORS`.
+- **Recommendations**: `ml/recommender.py` — replace `recommend()` logic.
+- **Data analysis**: `analysis/metrics.py` — aggregation/KPI logic used by all pages.
+- **Data loading/mapping**: `core/data_loader.py` — normalises any CSV/XLSX into the canonical schema.
 - **Glue (pages call this only)**: `core/services.py`.
 
 Pages never import ML code directly; they go through `core/services.py`, so you can swap models without touching the UI.
