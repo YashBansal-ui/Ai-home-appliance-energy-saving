@@ -8,7 +8,7 @@ from analysis.monthly_analysis import create_monthly_analysis
 from analysis.patterns import appliance_correlation_analysis, appliance_hourly_patterns
 from analysis.seasonal_analysis import create_seasonal_analysis
 from analysis.time_analysis import create_hourly_analysis, create_weekly_analysis
-from analysis.anomalies import appliance_anomaly_analysis
+from core import recommendations as rc
 from core.render import fig_to_png
 from core.state import get_dataset
 from core.theme import footer, page_title
@@ -36,13 +36,14 @@ def household_figures(_ds, key):
 
 
 @st.cache_resource(show_spinner="Drawing appliance charts…")
-def appliance_figures(_ds, key):
+def appliance_figures(_ds, key, anomaly_sig):
     raw, apps = _ds.raw, _ds.appliances
     return {
         "Appliance comparison": aviz.plot_appliance_comparison(appliance_consumption_analysis(raw, apps)),
         "Usage frequency": aviz.plot_usage_frequency(appliance_usage_frequency(raw, apps)),
         "Appliance correlation": aviz.plot_correlation_heatmap(appliance_correlation_analysis(raw, apps)),
-        "Anomalies by appliance": aviz.plot_anomaly_summary(appliance_anomaly_analysis(raw)),
+        "Anomalies by appliance": aviz.plot_anomaly_summary(     # from the Recommendation module
+            rc.anomalies("historical")["Appliance"].value_counts().to_frame("Anomaly_Count")),
     }
 
 
@@ -50,7 +51,7 @@ def show(title, fig, key):
     with st.container(border=True):
         st.subheader(title)
         if fig is None:
-            st.caption("Nothing to show (for example: the data file has no anomaly labels).")
+            st.caption("Nothing to show.")
             return
         st.pyplot(fig)
         st.download_button("⬇ Download PNG", fig_to_png(fig), f"{key}.png", "image/png", key=f"png_{key}")
@@ -62,7 +63,7 @@ with tab_house:
         show(name, fig, name.lower().replace(" ", "_"))
 
 with tab_app:
-    for name, fig in appliance_figures(ds, ds.key).items():
+    for name, fig in appliance_figures(ds, ds.key, rc.signature()).items():
         show(name, fig, name.lower().replace(" ", "_"))
     st.subheader("Hourly load pattern of one appliance")
     pick = st.selectbox("Appliance", ds.appliances, key="chart_app")

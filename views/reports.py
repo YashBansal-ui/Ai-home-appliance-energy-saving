@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
-from core import forecasts, metrics, services
+from core import forecasts, metrics
+from core import recommendations as rc
 from core.state import get_dataset, header, tariff
 from core.theme import footer
 
@@ -11,12 +12,16 @@ s, e, ps, pe = header("Reports", "Review and download your usage, cost, and fore
 usage = metrics.daily(metrics.slice_period(df, s, e)).round(3)
 cost = usage[["Total"]].rename(columns={"Total": "energy_kwh"})
 cost["cost_inr"] = cost["energy_kwh"] * rate
-an = services.get_anomalies(ds)
-an = an[(an.timestamp >= s) & (an.timestamp < e + pd.Timedelta(days=1))].set_index("timestamp")
+hist = rc.anomalies("historical")
+hist = hist[(hist.Date >= s) & (hist.Date <= e)].assign(Source="historical")
+an = pd.concat([hist, rc.anomalies("predicted").assign(Source="predicted")]).drop(columns="Message").set_index("Date")
+recs = pd.DataFrame(rc.items("historical") + rc.items("predicted")).assign(
+    source=["historical"] * len(rc.items("historical")) + ["predicted"] * len(rc.items("predicted")))
 
 cards = [("Energy usage", f"{usage['Total'].sum():,.1f} kWh", "Daily kWh per appliance group.", usage, "energy_usage.csv"),
          ("Cost breakdown", f"₹{cost['cost_inr'].sum():,.0f}", f"At ₹{rate:.2f}/kWh; excludes fixed charges and taxes.", cost, "cost_breakdown.csv"),
-         ("Anomalies", f"{len(an)}", "Flagged readings in the selected period.", an, "anomalies.csv")]
+         ("Anomalies", f"{len(an)}", "Past anomalies in the period plus predicted ones.", an, "anomalies.csv"),
+         ("Recommendations", f"{len(recs)}", "From your recommendation module (past + predicted).", recs.set_index("source"), "recommendations.csv")]
 
 house = forecasts.get("daily_household")                           # from your trained models
 if house is not None:

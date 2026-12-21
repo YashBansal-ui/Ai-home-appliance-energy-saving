@@ -6,6 +6,7 @@ import streamlit as st
 import update_pipeline
 from core import data as data_tools
 from core import forecasts
+from core import recommendations as rc
 from core.config import DATA_PATH
 from core.state import clear_caches, get_dataset
 from core.theme import page_title
@@ -46,8 +47,8 @@ with st.container(border=True):
 # ================================================================= 3. update models
 with st.container(border=True):
     st.subheader("3. Update predictions")
-    if forecasts.is_stale():
-        st.warning("The predictions are older than the data file – run the update.")
+    if forecasts.is_stale() or rc.is_stale():
+        st.warning("The predictions or anomaly files are older than the data file – run the update.")
     st.caption("Runs your model scripts one after another (see `update_pipeline.py`). Training the hourly appliance models takes the longest.")
 
     chosen = [s["id"] for s in update_pipeline.STEPS
@@ -73,6 +74,7 @@ with st.container(border=True):
         with st.expander(f"{icon} {r['name']} — {r['seconds']:.0f} s", expanded=not r["ok"]):
             st.code(r["log"] or "(no output)")
 
-    st.markdown("**Prediction files**")
+    st.markdown("**Result files**")
     rows = [{"Output": forecasts.LABELS[n], "Last updated": forecasts.updated_at(n)} for n in forecasts.LABELS]
+    rows += [{"Output": label, "Last updated": rc.updated_at(path)} for label, path in rc.FILES.items()]
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")

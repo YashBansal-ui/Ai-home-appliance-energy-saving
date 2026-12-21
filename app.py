@@ -5,6 +5,7 @@ import streamlit as st
 st.set_page_config(page_title="Wattwise · AI Energy Saver", page_icon="⚡", layout="wide")
 
 from core import forecasts
+from core import recommendations as rc
 from core.state import get_dataset
 from core.theme import inject_css
 
@@ -35,12 +36,12 @@ with st.sidebar:
     st.markdown(f"<div class='ww-side-note'>📂 <b>{ds.name}</b><br>{len(ds.raw):,} readings · {len(ds.appliances)} appliances</div>",
                 unsafe_allow_html=True)
     last = forecasts.last_update()
-    if last is None:
-        st.markdown("<div class='ww-side-warn'>⚠ No prediction files yet.</div>", unsafe_allow_html=True)
-    elif forecasts.is_stale():
-        st.markdown("<div class='ww-side-warn'>⚠ Data is newer than the predictions.</div>", unsafe_allow_html=True)
+    if last is None or rc.last_update() is None:
+        st.markdown("<div class='ww-side-warn'>⚠ Some result files are missing.</div>", unsafe_allow_html=True)
+    elif forecasts.is_stale() or rc.is_stale():
+        st.markdown("<div class='ww-side-warn'>⚠ Data is newer than the predictions / anomalies.</div>", unsafe_allow_html=True)
     else:
-        st.markdown(f"<div class='ww-side-note'>🔮 Predictions updated {last:%d %b %Y, %H:%M}</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='ww-side-note'>🔮 Results updated {last:%d %b %Y, %H:%M}</div>", unsafe_allow_html=True)
     st.page_link("views/upload.py", label="Update data & models", icon="🔄")
 
 nav.run()

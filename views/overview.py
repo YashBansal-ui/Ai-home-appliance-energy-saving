@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
-from core import charts, forecasts, metrics, services
+from core import charts, forecasts, metrics
+from core import recommendations as rc
 from core.state import get_dataset, header, tariff
 from core.theme import badge, footer, kpi
 
@@ -38,23 +39,34 @@ with right.container(border=True):
     st.plotly_chart(charts.donut(t["Appliance"], t["Energy (kWh)"], f"{k['total']:,.1f}<br>kWh total"), width="stretch")
 
 a, b = st.columns(2)
-an = services.get_anomalies(ds)
-an = an[(an.timestamp >= s) & (an.timestamp < e + pd.Timedelta(days=1))].head(3)
+hist = rc.anomalies("historical")
+hist = hist[(hist.Date >= s) & (hist.Date <= e)]
+pred = rc.anomalies("predicted")
 with a.container(border=True):
     st.subheader("Recent Alerts")
-    if an.empty:
+    if hist.empty:
         st.caption("No unusual activity in the selected period.")
-    for _, row in an.iterrows():
-        st.markdown(f"⚠️ **{row.appliance} usage spike** {badge(row.severity)}<br><span class='ww-kpi-label'>"
-                    f"{row.timestamp:%d %b %Y, %H:%M} · {row.power_w:,.0f} W · {row.x_typical:.1f}× typical load</span>",
+    for _, row in hist.head(3).iterrows():
+        st.markdown(f"⚠️ **{row.Appliance} usage spike** {badge(row.Priority)}<br><span class='ww-kpi-label'>"
+                    f"{row.Date:%d %b %Y} · {row.Actual_kWh:.1f} kWh · {row.Percentage_Higher:.0f}% above normal</span>",
+                    unsafe_allow_html=True)
+    if pred.empty:
+        st.caption("🔮 No unusual usage predicted for the coming days.")
+    for _, row in pred.sort_values("Percentage_Higher", ascending=False).head(2).iterrows():   # biggest first
+        st.markdown(f"🔮 **Predicted: {row.Appliance}** {badge(row.Priority)}<br><span class='ww-kpi-label'>"
+                    f"{row.Date:%d %b %Y} · {row.Actual_kWh:.1f} kWh · {row.Percentage_Higher:.0f}% above normal</span>",
                     unsafe_allow_html=True)
 with b.container(border=True):
     st.subheader("Saving Opportunity")
-    rec = services.recs(cur, rate)
-    if rec:
-        st.markdown(f"**{rec[0]['title']}**")
-        st.caption(rec[0]["reason"])
-        st.success(f"Potential saving ≈ {rec[0]['saving_kwh']:.1f} kWh (₹{rec[0]['saving_rs']:,.0f}) in this period")
+    advice = rc.advice("predicted") or rc.advice("historical")           # upcoming problems first, else the biggest past one
+    if advice:
+        top = advice[0]
+        st.markdown(f"**{'Household' if top['type'] == 'household' else top['appliance']}** · {top['date']}")
+        st.caption(top["message"])
+        if top["excess_kwh"] is not None:
+            st.success(f"That day used {top['excess_kwh']:.1f} kWh (≈ ₹{top['excess_kwh'] * rate:,.0f}) more than normal")
     else:
-        st.caption("Select a period with appliance readings to see suggestions.")
+        tips = [i for i in rc.items("historical") if i["type"] == "tip"]
+        st.markdown("**Tip**")
+        st.caption(tips[0]["message"] if tips else "Run the update on the Data Upload page to get recommendations.")
 footer(ds.name)

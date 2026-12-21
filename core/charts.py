@@ -112,11 +112,15 @@ def future_chart(df: pd.DataFrame, main="Ensemble", h=320):
     return _base(fig, h)
 
 
-def anomaly_scatter(a: pd.DataFrame, h=300):
+def anomaly_timeline(a: pd.DataFrame, h=300):
+    """a = table from core/recommendations.anomalies(): one dot per anomaly (date vs % above normal)."""
+    colors = {"Critical": "#B91C1C", "High": PALETTE["danger"], "Medium": PALETTE["warn"], "Low": PALETTE["teal"]}
     fig = go.Figure()
-    colors = {"High": PALETTE["danger"], "Moderate": PALETTE["warn"], "Low": PALETTE["teal"]}
-    for sev, g in a.groupby("severity"):
-        fig.add_scatter(x=g.timestamp, y=g.x_typical, mode="markers", name=sev, text=g.appliance,
-                        marker=dict(color=colors.get(sev, "#999"), size=9),
-                        hovertemplate="%{text}<br>%{x}<br>%{y:.1f}× typical<extra></extra>")
-    return _base(fig, h, "× typical load")
+    for level in ["Critical", "High", "Medium", "Low"]:
+        g = a[a.Priority == level]
+        if g.empty:
+            continue
+        fig.add_scatter(x=g.Date, y=g.Percentage_Higher, mode="markers", name=level, text=g.Appliance,
+                        marker=dict(color=colors[level], size=9),
+                        hovertemplate="%{text}<br>%{x|%d %b %Y}<br>%{y:.0f}% above normal<extra></extra>")
+    return _base(fig, h, "% above normal")
