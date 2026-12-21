@@ -21,7 +21,6 @@ class Dataset:
     hourly: pd.DataFrame
     name: str
     year: int
-    has_labels: bool
 
     @property
     def key(self) -> str:                 # changes whenever the file changes (used as a cache key)
@@ -35,8 +34,7 @@ def build_dataset(raw_df: pd.DataFrame, name: str = "power_data.csv", year: int 
     hourly = grouped.resample("1h").sum()
     hourly = hourly[hourly.sum().sort_values(ascending=False).index]
     hourly["Total"] = hourly.sum(axis=1)
-    has_labels = "Anomaly_Flag" in raw.columns and int(raw["Anomaly_Flag"].fillna(0).sum()) > 0
-    return Dataset(raw=raw, appliances=apps, hourly=hourly, name=name, year=year, has_labels=has_labels)
+    return Dataset(raw=raw, appliances=apps, hourly=hourly, name=name, year=year)
 
 
 def load_dataset(path=DATA_PATH) -> Dataset:

@@ -18,11 +18,6 @@ META_COLS = ["Reading_ID", "Month", "day", "hour", "minute", "Date", "Anomaly_Fl
 # ---------------------------------------------------------------- settings (only the tariff is editable in the UI)
 DEFAULT_SETTINGS = {"tariff": 8.0}     # ₹ per kWh
 
-# ---------------------------------------------------------------- anomaly rules (used by insights/anomaly.py)
-ANOMALY_K = 3.5            # robust z-score threshold: higher = fewer, stronger anomalies
-ANOMALY_MODERATE_X = 1.5   # severity Moderate if reading >= 1.5 x the appliance's typical active load
-ANOMALY_HIGH_X = 2.5       # severity High if >= 2.5 x
-
 # ---------------------------------------------------------------- grouping the 33 appliance columns for the dashboard
 GROUP_RULES = [
     (r"^fan\b", "Fans"), (r"^light\b", "Lights"), (r"^ac$", "Air Conditioner"),

@@ -1,8 +1,9 @@
 """
 THE "UPDATE" BUTTON RUNS THIS FILE'S STEPS, one after another.
 
-Right now it calls each of your model scripts individually (each one reads
-prediction/DATASET/power_data.csv, retrains, and rewrites its own output.pkl).
+Right now it calls each of your scripts individually: the four model scripts (each reads
+prediction/DATASET/power_data.csv, retrains, and rewrites its own output.pkl) and then the four
+anomaly scripts of the Recommendation module (each rewrites its anomaly CSV).
 When your single "run everything" module is ready, replace STEPS with one entry that calls it.
 
 Each step:  id, name, cmd (arguments after "python", relative to this folder), default (ticked in the UI)
@@ -15,6 +16,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
+
+def script(folder: str, filename: str) -> str:
+    """Path of `filename` somewhere inside `folder` (relative to this file). Survives folder renames."""
+    hits = sorted((ROOT / folder).rglob(filename))
+    return hits[0].relative_to(ROOT).as_posix() if hits else f"{folder}/{filename}"
+
 STEPS = [
     {"id": "daily_household",   "name": "Daily household model",     "default": True,
      "cmd": ["prediction/Daily_prediction/model_daily.py"]},
@@ -24,6 +31,15 @@ STEPS = [
      "cmd": ["prediction/Appliance_prediction/Daily_appl/daily_appliance.py"]},
     {"id": "hourly_appliances", "name": "Hourly appliance models",   "default": True,
      "cmd": ["prediction/Appliance_prediction/hourly_appl/hourly_appliance.py"]},
+    # anomaly scripts of the Recommendation module (the predicted ones read the model outputs above, so they come after them)
+    {"id": "anom_hist_household", "name": "Historical anomalies – household",  "default": True,
+     "cmd": [script("Recommendation", "daily_anomly.py")]},
+    {"id": "anom_hist_appliance", "name": "Historical anomalies – appliances", "default": True,
+     "cmd": [script("Recommendation", "Appliance_anomly.py")]},
+    {"id": "anom_pred_household", "name": "Predicted anomalies – household",   "default": True,
+     "cmd": [script("Recommendation", "predicted_daily.py")]},
+    {"id": "anom_pred_appliance", "name": "Predicted anomalies – appliances",  "default": True,
+     "cmd": [script("Recommendation", "predicted_appliance.py")]},
     {"id": "analysis_export",   "name": "Export analysis files (CSV + PNG)", "default": False,
      "cmd": ["-m", "analysis.run_analysis"]},
 ]

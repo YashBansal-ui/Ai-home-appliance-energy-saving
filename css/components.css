@@ -17,6 +17,7 @@
            border-radius: 99px; padding: 2px 10px; font-size: .65rem; font-weight: 700; letter-spacing: .08em; }
 
 /* severity / priority badges */
+.ww-badge-Critical { background: #7F1D1D; color: #fff; border-radius: 99px; padding: 2px 10px; font-size: .72rem; font-weight: 700; }
 .ww-badge-High                      { background: var(--bad-bg);  color: var(--bad-text);  border-radius: 99px; padding: 2px 10px; font-size: .72rem; font-weight: 600; }
 .ww-badge-Moderate, .ww-badge-Medium { background: var(--warn-bg); color: var(--warn-text); border-radius: 99px; padding: 2px 10px; font-size: .72rem; font-weight: 600; }
 .ww-badge-Low                       { background: var(--good-bg); color: var(--good-text); border-radius: 99px; padding: 2px 10px; font-size: .72rem; font-weight: 600; }
