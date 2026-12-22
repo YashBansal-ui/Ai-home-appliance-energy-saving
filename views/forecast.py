@@ -56,6 +56,13 @@ with tab_house:
     st.write("")
 
     with st.container(border=True):
+                st.subheader("Upcoming Energy Demand")
+                st.plotly_chart(charts.future_chart(fut), width="stretch")
+                table = fut[["Ensemble"]].rename(columns={"Ensemble": "Predicted (kWh)"})
+                table["Est. cost (₹)"] = table["Predicted (kWh)"] * rate
+                st.dataframe(table.round(2), width="stretch")
+
+    with st.container(border=True):
             st.subheader("Actual vs. Predicted")
             st.caption(f"Held-out test period ({test.index.min():%d %b} – {test.index.max():%d %b %Y}).")
             c1, c2 = st.columns(2)
@@ -64,12 +71,7 @@ with tab_house:
             if models:
                 st.plotly_chart(charts.actual_vs_pred(last_days(test, window), models, main="Ensemble"), width="stretch")
 
-    with st.container(border=True):
-            st.subheader("Upcoming Energy Demand")
-            st.plotly_chart(charts.future_chart(fut), width="stretch")
-            table = fut[["Ensemble"]].rename(columns={"Ensemble": "Predicted (kWh)"})
-            table["Est. cost (₹)"] = table["Predicted (kWh)"] * rate
-            st.dataframe(table.round(2), width="stretch")
+    
     # Model performance metrics at the bottom
     st.write("")
     c1, c2, c3 = st.columns(3)

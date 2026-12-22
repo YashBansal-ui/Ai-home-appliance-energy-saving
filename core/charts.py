@@ -102,13 +102,20 @@ def actual_vs_pred(df: pd.DataFrame, models: list, main=None, h=320):
 
 
 def future_chart(df: pd.DataFrame, main="Ensemble", h=320):
-    """df = future_predictions: one column per model. The main model is drawn as a filled line."""
+    """Display only Ensemble predictions with the label Prediction."""
+
     fig = go.Figure()
-    for m in df.columns:
-        if m != main:
-            fig.add_scatter(x=df.index, y=df[m], name=m, mode="lines", line=dict(width=1, dash="dot"))
-    fig.add_scatter(x=df.index, y=df[main], name=main, mode="lines+markers", line=dict(color=PALETTE["teal"], width=2),
-                    fill="tozeroy", fillcolor="rgba(20,184,166,.15)")
+
+    fig.add_scatter(
+        x=df.index,
+        y=df[main],
+        name="Prediction",
+        mode="lines+markers",
+        line=dict(color=PALETTE["teal"], width=2),
+        fill="tozeroy",
+        fillcolor="rgba(20,184,166,.15)"
+    )
+
     return _base(fig, h)
 
 
