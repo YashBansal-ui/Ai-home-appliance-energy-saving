@@ -8,7 +8,7 @@ BASE_DIR = Path(__file__).resolve().parent
 
 DB_PATH = BASE_DIR / "energy_data.db"
 
-DATASET_DIR = BASE_DIR.parent.parent / "Pridiction" / "DATASET"
+DATASET_DIR = BASE_DIR.parent.parent / "Prediction" / "DATASET"
 
 TEMPLATE_CSV = DATASET_DIR / "power_data.csv"
 OUTPUT_CSV = DATASET_DIR / "power_data_generated.csv"
