@@ -4,8 +4,15 @@ Run by hand with:   python -m analysis.run_analysis      (from the project folde
 """
 from pathlib import Path
 import pandas as pd
+import sys
+from pathlib import Path
 
-from prediction.Data_prepare import DATA_FILE, YEAR
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+
+#sys.path.insert(0, str(PROJECT_DIR))
+
+#from prediction.Data_prepare import DATA_FILE
+from prediction.Data_prepare import DATA_FILE
 from .preprocessing import preprocess_data
 from .daily_analysis import create_daily_analysis
 from .time_analysis import create_hourly_analysis, create_weekly_analysis
@@ -22,7 +29,7 @@ OUT = Path(__file__).resolve().parent / "Output"
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    data, apps = preprocess_data(pd.read_csv(DATA_FILE), YEAR)
+    data, apps = preprocess_data(pd.read_csv(DATA_FILE))
 
     metrics = calculate_overall_metrics(data)
     daily = create_daily_analysis(data)

@@ -28,7 +28,7 @@ class Dataset:
 
 
 def build_dataset(raw_df: pd.DataFrame, name: str = "power_data.csv", year: int = DATASET_YEAR) -> Dataset:
-    raw, apps = preprocess_data(raw_df, year)
+    raw, apps = preprocess_data(raw_df)
     kwh = raw.set_index("timestamp")[apps] * 0.5 / 1000
     grouped = kwh.T.groupby({c: group_of(c) for c in apps}).sum().T
     hourly = grouped.resample("1h").sum()
@@ -53,33 +53,80 @@ def read_upload(file) -> pd.DataFrame:
     return df.rename(columns={c: "PC" for c in df.columns if c.startswith("PC(")})
 
 
+
 def validate_upload(df: pd.DataFrame) -> dict:
     """Returns {'ok': bool, 'issues': [(level, message)], 'appliances': [...]}"""
+
     issues = []
+
     for col in ["Month", "Date", "day", "hour", "minute"]:
         if col not in df.columns:
             issues.append(("error", f"Missing required column: {col}"))
-    apps = [c for c in df.columns if c not in META_COLS + ["Reading_ID"]]
+
+    # Add default year for older datasets
+    if "Year" not in df.columns:
+        df["Year"] = 2025
+    else:
+        df["Year"] = pd.to_numeric(df["Year"], errors="coerce")
+
+        if df["Year"].isna().any():
+            issues.append(("error", "Missing or invalid Year values found."))
+
+        elif not (df["Year"] % 1 == 0).all():
+            issues.append(("error", "Year values must be integers."))
+
+        else:
+            df["Year"] = df["Year"].astype(int)
+
+    apps = [c for c in df.columns if c not in META_COLS + ["Reading_ID", "Year"]]
+
     if not apps:
         issues.append(("error", "No appliance columns found."))
+
     if not any(l == "error" for l, _ in issues):
+
         num = df[apps].apply(pd.to_numeric, errors="coerce")
+
         if num.isnull().any().any():
             bad = num.columns[num.isnull().any()].tolist()
             issues.append(("error", f"Missing or non-numeric readings in: {', '.join(map(str, bad[:5]))}"))
+
         elif (num < 0).any().any():
             issues.append(("error", "Negative power readings found."))
+
         if not df["hour"].between(1, 24).all():
             issues.append(("error", "'hour' must be between 1 and 24."))
+
         if not df["minute"].isin([0, 1]).all():
             issues.append(("error", "'minute' must be 0 or 1 (first / second half-hour)."))
+
         if not any(l == "error" for l, _ in issues):
-            ts = pd.to_datetime({"year": DATASET_YEAR, "month": df["Month"], "day": df["Date"]}, errors="coerce")
+
+            ts = pd.to_datetime({
+                "year": df["Year"],
+                "month": df["Month"],
+                "day": df["Date"]
+            }, errors="coerce")
+
+            ts = (
+                ts
+                + pd.to_timedelta(df["hour"] - 1, unit="h")
+                + pd.to_timedelta(df["minute"] * 30, unit="m")
+            )
+
             if ts.isna().any():
-                issues.append(("error", f"{int(ts.isna().sum())} rows have an invalid Month/Date combination."))
-            if df.duplicated(["Month", "Date", "hour", "minute"]).any():
+                issues.append(("error", f"{int(ts.isna().sum())} rows have invalid dates or timestamps."))
+
+            if ts.duplicated().any():
                 issues.append(("error", "Duplicate timestamps found."))
-            per_day = df.groupby(["Month", "Date"]).size()
+
+            per_day = df.groupby(["Year", "Month", "Date"]).size()
+
             if (per_day != 48).any():
                 issues.append(("warning", f"{int((per_day != 48).sum())} days do not have exactly 48 readings."))
-    return {"ok": not any(l == "error" for l, _ in issues), "issues": issues, "appliances": apps}
+
+    return {
+        "ok": not any(l == "error" for l, _ in issues),
+        "issues": issues,
+        "appliances": apps
+    }

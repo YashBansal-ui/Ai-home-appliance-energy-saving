@@ -3,12 +3,23 @@ Project-wide constants. Edit here to change the dataset assumptions, appliance g
 """
 import re
 from pathlib import Path
+import pandas as pd
+from prediction.Data_prepare import DATA_FILE       # one source of truth shared with your model scripts
 
-from prediction.Data_prepare import DATA_FILE, YEAR       # one source of truth shared with your model scripts
+from prediction.Data_prepare import DATA_FILE
+
+df = pd.read_csv(DATA_FILE)
+
+if "Year" in df.columns:
+    DATASET_YEAR = sorted(df["Year"].dropna().unique().tolist())
+else:
+    DATASET_YEAR = [2025]
+
+
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_PATH = DATA_FILE                 # prediction/DATASET/power_data.csv  (the MAIN data file)
-DATASET_YEAR = YEAR                   # the file has no year column; set it in prediction/Data_prepare.py
+#DATASET_YEAR = YEAR                   # the file has no year column; set it in prediction/Data_prepare.py
 CSS_DIR = ROOT / "css"
 SETTINGS_FILE = ROOT / "settings.json"
 

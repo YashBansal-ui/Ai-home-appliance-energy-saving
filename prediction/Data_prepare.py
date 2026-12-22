@@ -1,9 +1,6 @@
-
 import pandas as pd
 from pathlib import Path
 
-
-# The website reads/writes this same file (Data Upload page), so keep the path here.
 DATA_FILE = Path(__file__).resolve().parent / "DATASET/power_data.csv"
 TEST_SIZE = 0.20
 YEAR = 2025
@@ -19,8 +16,24 @@ def prepare_data():
         if col not in df.columns:
             raise ValueError(f"Missing required column: {col}")
 
-    metadata = ["Reading_ID", "Month", "day", "hour", "minute", "Date",
-                "Anomaly_Flag", "Anomaly_Appliance"]   # label columns are not appliances
+    if "Year" not in df.columns:
+        df["Year"] = YEAR
+    else:
+        df["Year"] = pd.to_numeric(df["Year"], errors="coerce")
+
+        if df["Year"].isnull().any():
+            raise ValueError("Missing or invalid Year values found.")
+
+        if not (df["Year"] % 1 == 0).all():
+            raise ValueError("Year values must be integers.")
+
+        df["Year"] = df["Year"].astype(int)
+
+    metadata = [
+        "Reading_ID", "Year", "Month", "day", "hour", "minute",
+        "Date", "Anomaly_Flag", "Anomaly_Appliance"
+    ]
+
     appliances = [col for col in df.columns if col not in metadata]
 
     if not appliances:
@@ -42,7 +55,7 @@ def prepare_data():
 
     df["DateTime"] = (
         pd.to_datetime({
-            "year": YEAR,
+            "year": df["Year"],
             "month": df["Month"],
             "day": df["Date"]
         })
@@ -52,7 +65,15 @@ def prepare_data():
 
     df = df.sort_values("DateTime").reset_index(drop=True)
 
-    if df["DateTime"].duplicated().any():
+    duplicates = df[df["DateTime"].duplicated(keep=False)]
+
+    if not duplicates.empty:
+        print("\nDuplicate timestamps detected:")
+        print(
+            duplicates[
+                ["Year", "Month", "Date", "hour", "minute", "DateTime"]
+            ].sort_values("DateTime").to_string(index=False)
+        )
         raise ValueError("Duplicate timestamps found.")
 
     power = df.set_index("DateTime")[appliances] / 1000

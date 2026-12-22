@@ -25,7 +25,7 @@ with st.container(border=True):
 # ================================================================= 2. upload new data
 with st.container(border=True):
     st.subheader("2. Upload new data (optional)")
-    st.caption("Same layout as power_data.csv: Month, Date, day, hour (1–24), minute (0/1) and one column per appliance in W. "
+    st.caption("Same layout as power_data.csv: Year, Month, Date, day, hour (1–24), minute (0/1) and one column per appliance in W. "
                "The old file is backed up first.")
     f = st.file_uploader("CSV / Excel file", type=["csv", "xls", "xlsx"])
     if f:
@@ -49,8 +49,7 @@ with st.container(border=True):
     st.subheader("3. Update predictions")
     if forecasts.is_stale() or rc.is_stale():
         st.warning("The predictions or anomaly files are older than the data file – run the update.")
-    st.caption("Runs your model scripts one after another (see `update_pipeline.py`). Training the hourly appliance models takes the longest.")
-
+    
     chosen = [s["id"] for s in update_pipeline.STEPS
               if st.checkbox(s["name"], value=s["default"], key=f"step_{s['id']}")]
 

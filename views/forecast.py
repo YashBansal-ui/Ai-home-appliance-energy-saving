@@ -41,10 +41,28 @@ with tab_house:
         st.info("No output file for this model yet.")
     else:
         fut, test, metrics_all = out["future_predictions"], out["test_predictions"], out["metrics"]
-        metric_cards(metrics_all["Ensemble"], "next 24 h" if hourly else "next 7 days", fut["Ensemble"].sum() * rate)
-        st.write("")
+# Predicted cost card
+        col1, col2, col3, col4 = st.columns([1, 1, 1, 1])
+        with col1:
+            kpi(
+                "Predicted cost",
+                f"₹{fut['Ensemble'].sum() * rate:,.0f}",
+                "",
+                note="next 24 h" if hourly else "next 7 days"
+            )
 
-        with st.container(border=True):
+# IMPORTANT: The following sections must NOT be indented
+# inside with c4.
+    st.write("")
+
+    with st.container(border=True):
+                st.subheader("Upcoming Energy Demand")
+                st.plotly_chart(charts.future_chart(fut), width="stretch")
+                table = fut[["Ensemble"]].rename(columns={"Ensemble": "Predicted (kWh)"})
+                table["Est. cost (₹)"] = table["Predicted (kWh)"] * rate
+                st.dataframe(table.round(2), width="stretch")
+
+    with st.container(border=True):
             st.subheader("Actual vs. Predicted")
             st.caption(f"Held-out test period ({test.index.min():%d %b} – {test.index.max():%d %b %Y}).")
             c1, c2 = st.columns(2)
@@ -53,12 +71,24 @@ with tab_house:
             if models:
                 st.plotly_chart(charts.actual_vs_pred(last_days(test, window), models, main="Ensemble"), width="stretch")
 
-        with st.container(border=True):
-            st.subheader("Upcoming Energy Demand")
-            st.plotly_chart(charts.future_chart(fut), width="stretch")
-            table = fut[["Ensemble"]].rename(columns={"Ensemble": "Predicted (kWh)"})
-            table["Est. cost (₹)"] = table["Predicted (kWh)"] * rate
-            st.dataframe(table.round(2), width="stretch")
+    
+    # Model performance metrics at the bottom
+    st.write("")
+    c1, c2, c3 = st.columns(3)
+
+    m = metrics_all["Ensemble"]
+
+    with c1:
+            kpi("MAE", f"{m['MAE']:.3f}", "kWh",
+                note="Mean absolute error")
+
+    with c2:
+            kpi("RMSE", f"{m['RMSE']:.3f}", "kWh",
+                note="Root mean square error")
+
+    with c3:
+            kpi("R²", f"{m['R2']:.2f}", "",
+                note="Coefficient of determination")
 
        
 # =========================================================== appliances
