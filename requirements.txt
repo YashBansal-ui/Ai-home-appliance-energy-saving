@@ -1,6 +1,4 @@
 
---upgrade
-
 streamlit
 pandas
 numpy
@@ -12,16 +10,3 @@ xgboost
 joblib
 openpyxl
 paho-mqtt
-
-# Python built-in modules (no installation required)
-re
-json
-shutil
-pathlib
-datetime
-sys
-time
-random
-subprocess
-threading
-sqlite3
