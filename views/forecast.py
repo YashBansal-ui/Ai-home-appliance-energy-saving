@@ -60,13 +60,7 @@ with tab_house:
             table["Est. cost (₹)"] = table["Predicted (kWh)"] * rate
             st.dataframe(table.round(2), width="stretch")
 
-        with st.container(border=True):
-            st.subheader("Model comparison")
-            st.caption("Higher R² and lower MAE / RMSE are better.")
-            cmp = pd.DataFrame(metrics_all).T[["MAE", "RMSE", "R2"]].astype(float)
-            st.dataframe(cmp.style.format("{:.3f}").highlight_max(subset=["R2"], color="#D1FAE5")
-                         .highlight_min(subset=["MAE", "RMSE"], color="#D1FAE5"), width="stretch")
-
+       
 # =========================================================== appliances
 with tab_app:
     mode = st.radio("Resolution", ["Daily (next 3 days)", "Hourly (next 72 hours)"], horizontal=True, key="fa_mode")

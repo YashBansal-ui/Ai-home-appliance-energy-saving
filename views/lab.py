@@ -19,11 +19,7 @@ fn = reg[label]
 params = list(inspect.signature(fn).parameters.values())
 raw = metrics.slice_raw(ds.raw, s, e)
 st.caption(f"`data` = {len(raw):,} readings from {s:%d %b} to {e:%d %b} (appliance columns in W, plus timestamp, Total_Power_W, Energy_kWh).")
-with st.expander("Source code"):
-    try:
-        st.code(inspect.getsource(fn), language="python")
-    except OSError:
-        st.caption("Source not available.")
+
 
 args = [raw]
 if len(params) > 1:
