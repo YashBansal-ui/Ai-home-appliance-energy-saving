@@ -36,11 +36,6 @@ from recommend.rules.rules_future import (
 
 from recommend.Random_tips import get_random_tips
 
-# ---------- SETTINGS ----------
-
-MAX_RECOMMENDATIONS = 8
-MAX_HIGH_PRIORITY = 15
-
 
 # ---------- DATE FORMATTING ----------
 
@@ -95,14 +90,10 @@ def format_rule_output(result):
 
 
 # ---------- RECOMMENDATION GENERATION ----------
-# build_recommendations() returns structured items (used by the website: badges, dates, kWh, ...).
-# generate_recommendations() turns the same items into the plain-text list your original functions returned.
-#
-# Item keys: type ("household" | "appliance" | "tip" | "warning"), message, priority, date,
-#            appliance, percentage, excess_kwh
 
 def priority_label(percentage):
     """Same bands as the rules: >100 CRITICAL, >70 high, >10 monitor."""
+
     if percentage > 100:
         return "Critical"
     if percentage > 70:
@@ -113,7 +104,9 @@ def priority_label(percentage):
 
 
 def _candidate(row, message, subject=None):
+
     percentage = float(row["Percentage_Higher"])
+
     return {
         "type": "appliance" if subject else "household",
         "percentage": percentage,
@@ -135,7 +128,7 @@ def build_recommendations(
     household_candidates = []
     appliance_candidates = []
 
-    # Generate household recommendations
+    # Generate all valid household recommendations
     for _, row in household_data.iterrows():
 
         message = format_rule_output(house_rule(row))
@@ -143,94 +136,50 @@ def build_recommendations(
         if message:
             household_candidates.append(_candidate(row, message))
 
-    # Generate appliance recommendations
+    # Generate all valid appliance recommendations
     for _, row in appliance_data.iterrows():
 
         message = format_rule_output(appliance_rule(row))
 
         if message:
-            appliance_candidates.append(_candidate(row, message, str(row["Appliance"])))
+            appliance_candidates.append(
+                _candidate(row, message, str(row["Appliance"]))
+            )
 
-    # Sort household recommendations
+    # Sort household recommendations by percentage
     household_candidates.sort(
         key=lambda item: item["percentage"],
         reverse=True
     )
 
-    # Always reserve the highest-priority household recommendation
-    selected_household = household_candidates[:1]
-
-    # Separate high-priority appliance recommendations
-    high_priority = [
-        item for item in appliance_candidates
-        if item["percentage"] > 70
-    ]
-
-    normal_priority = [
-        item for item in appliance_candidates
-        if item["percentage"] <= 70
-    ]
-
-    # Sort appliance recommendations by priority
-    high_priority.sort(
+    # Sort appliance recommendations by percentage
+    appliance_candidates.sort(
         key=lambda item: item["percentage"],
         reverse=True
     )
-
-    normal_priority.sort(
-        key=lambda item: item["percentage"],
-        reverse=True
-    )
-
-    # Check maximum high-priority limit
-    cap_reached = len(high_priority) >= MAX_HIGH_PRIORITY
-
-    high_priority = high_priority[:MAX_HIGH_PRIORITY]
-
-    # Calculate remaining normal recommendation slots
-    remaining_slots = max(
-        0,
-        MAX_RECOMMENDATIONS - len(selected_household)
-    )
-
-    # Select appliance recommendations
-    if len(high_priority) >= remaining_slots:
-
-        selected_appliances = high_priority
-
-    else:
-
-        remaining_normal = remaining_slots - len(high_priority)
-
-        selected_appliances = (
-            high_priority + normal_priority[:remaining_normal]
-        )
 
     # ---------- FINAL RECOMMENDATION LIST ----------
 
     items = []
 
-    # Household recommendation always comes first
-    items.extend(selected_household)
+    # Add all household recommendations
+    items.extend(household_candidates)
 
-    # Add random energy-saving tips immediately after household
+    # Add random energy-saving tips
     for tip in get_random_tips(3):
-        items.append({"type": "tip", "message": tip, "priority": None, "date": None,
-                      "appliance": None, "percentage": None, "excess_kwh": None})
 
-    # Add warning if maximum high-priority cap is reached
-    if cap_reached:
-        warning = (
-            "WARNING: The maximum limit of 15 high-priority anomalies "
-            "has been reached. This indicates excessively high power "
-            "usage and may point to a faulty electrical system. "
-            "A thorough inspection of the electrical system is recommended."
-        )
-        items.append({"type": "warning", "message": warning, "priority": "Critical", "date": None,
-                      "appliance": None, "percentage": None, "excess_kwh": None})
+        items.append({
+            "type": "tip",
+            "message": tip,
+            "priority": None,
+            "date": None,
+            "appliance": None,
+            "percentage": None,
+            "excess_kwh": None
+        })
 
-    # Add appliance recommendations
-    items.extend(selected_appliances)
+    # Add all appliance recommendations
+    items.extend(appliance_candidates)
 
     return items
 
@@ -251,7 +200,10 @@ def generate_recommendations(
 ):
 
     items = build_recommendations(
-        household_data, appliance_data, house_rule, appliance_rule
+        household_data,
+        appliance_data,
+        house_rule,
+        appliance_rule
     )
 
     return [item_to_text(item) for item in items]
