@@ -49,8 +49,7 @@ with st.container(border=True):
     st.subheader("3. Update predictions")
     if forecasts.is_stale() or rc.is_stale():
         st.warning("The predictions or anomaly files are older than the data file – run the update.")
-    st.caption("Runs your model scripts one after another (see `update_pipeline.py`). Training the hourly appliance models takes the longest.")
-
+    
     chosen = [s["id"] for s in update_pipeline.STEPS
               if st.checkbox(s["name"], value=s["default"], key=f"step_{s['id']}")]
 
